@@ -436,9 +436,21 @@ function BranchStatusPanel({
 
   return (
     <div className="border rounded-lg p-3 space-y-2 bg-white">
-      <p className="text-base font-medium text-gray-800">
-        {title} <span className="text-gray-400 font-normal">(완료 {totalCount - incompleteCount}/{totalCount})</span>
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-base font-medium text-gray-800">
+          {title} <span className="text-gray-400 font-normal">(완료 {totalCount - incompleteCount}/{totalCount})</span>
+        </p>
+        <div className="flex items-center gap-3 text-sm text-gray-500">
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block w-3 h-3 rounded-full bg-green-100 border border-green-300" />
+            완료
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block w-3 h-3 rounded-full bg-amber-100 border border-amber-300" />
+            미완료
+          </span>
+        </div>
+      </div>
       {branchesByType.length > 0 && (
         <BranchBadgeGroup label="지점" branches={branchesByType} completedKey={completedKey} onSelect={onSelect} />
       )}
