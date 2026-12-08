@@ -436,7 +436,7 @@ function BranchStatusPanel({
 
   return (
     <div className="border rounded-lg p-3 space-y-2 bg-white">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-3">
         <p className="text-base font-medium text-gray-800">
           {title} <span className="text-gray-400 font-normal">(완료 {totalCount - incompleteCount}/{totalCount})</span>
         </p>
