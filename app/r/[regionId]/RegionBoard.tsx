@@ -87,12 +87,10 @@ export default function RegionBoard({
   const incompleteAction = branches.filter((b) => !b.actionCompleted);
   const allSubmissionComplete = incompleteSubmission.length === 0;
   const allActionComplete = incompleteAction.length === 0;
-  // 미완료 목록을 지점/대리점으로 나눠 따로 보여준다 — 섞여 있으면 어느
-  // 유형이 몇 곳 남았는지 한눈에 파악하기 어렵기 때문.
-  const incompleteSubmissionBranches = incompleteSubmission.filter((b) => b.branchType === "지점");
-  const incompleteSubmissionDealers = incompleteSubmission.filter((b) => b.branchType === "대리점");
-  const incompleteActionBranches = incompleteAction.filter((b) => b.branchType === "지점");
-  const incompleteActionDealers = incompleteAction.filter((b) => b.branchType === "대리점");
+  // 완료/미완료를 섞지 않고 지점/대리점으로 나눠서, 각 거점을 완료여부에
+  // 따라 색이 다른 타원 배지로 전부 보여준다(완료 포함 — 2026-12-08).
+  const branchesByType = branches.filter((b) => b.branchType === "지점");
+  const dealersByType = branches.filter((b) => b.branchType === "대리점");
   // 본사가 조치 지침을 배정하면(directiveCode가 보이면) 그때부터 조치결과
   // 입력 버튼/경고를 "추가로" 보여준다 — 전부 "유지"처럼 조치가 필요 없는
   // 지침이어도 소속 지점/대리점이 조치결과 입력을 마감할 수 있어야 하므로
@@ -298,44 +296,32 @@ export default function RegionBoard({
           </div>
         )}
 
-        {!isPastRound && !lock.submissionHqClosed && !lock.submissionRegionClosed && incompleteSubmission.length > 0 && (
-          <div className="border border-amber-200 bg-amber-50 rounded-lg p-3 space-y-2">
-            <p className="text-base font-medium text-amber-800">
-              아직 제작물 전송을 마감하지 않은 지점/대리점 ({incompleteSubmission.length}곳)
-            </p>
-            {incompleteSubmissionBranches.length > 0 && (
-              <p className="text-sm text-amber-700">
-                <span className="font-medium">지점 ({incompleteSubmissionBranches.length}곳)</span>{" "}
-                {incompleteSubmissionBranches.map((b) => b.name).join(", ")}
-              </p>
-            )}
-            {incompleteSubmissionDealers.length > 0 && (
-              <p className="text-sm text-amber-700">
-                <span className="font-medium">대리점 ({incompleteSubmissionDealers.length}곳)</span>{" "}
-                {incompleteSubmissionDealers.map((b) => b.name).join(", ")}
-              </p>
-            )}
-          </div>
+        {!isPastRound && !lock.submissionHqClosed && (
+          <BranchStatusPanel
+            title="제작물 전송 현황"
+            completedKey="submissionCompleted"
+            branchesByType={branchesByType}
+            dealersByType={dealersByType}
+            onSelect={(id) => {
+              setSelectedBranchId(id);
+              const b = branches.find((x) => x.id === id);
+              if (b) setBranchTypeFilter(b.branchType === "대리점" ? "대리점" : "지점");
+            }}
+          />
         )}
 
-        {!isPastRound && directiveStageStarted && !lock.actionHqClosed && !lock.actionRegionClosed && incompleteAction.length > 0 && (
-          <div className="border border-amber-200 bg-amber-50 rounded-lg p-3 space-y-2">
-            <p className="text-base font-medium text-amber-800">
-              아직 조치결과 입력을 마감하지 않은 지점/대리점 ({incompleteAction.length}곳)
-            </p>
-            {incompleteActionBranches.length > 0 && (
-              <p className="text-sm text-amber-700">
-                <span className="font-medium">지점 ({incompleteActionBranches.length}곳)</span>{" "}
-                {incompleteActionBranches.map((b) => b.name).join(", ")}
-              </p>
-            )}
-            {incompleteActionDealers.length > 0 && (
-              <p className="text-sm text-amber-700">
-                <span className="font-medium">대리점 ({incompleteActionDealers.length}곳)</span>{" "}
-                {incompleteActionDealers.map((b) => b.name).join(", ")}
-              </p>
-            )}
-          </div>
+        {!isPastRound && directiveStageStarted && !lock.actionHqClosed && (
+          <BranchStatusPanel
+            title="조치결과 입력 현황"
+            completedKey="actionCompleted"
+            branchesByType={branchesByType}
+            dealersByType={dealersByType}
+            onSelect={(id) => {
+              setSelectedBranchId(id);
+              const b = branches.find((x) => x.id === id);
+              if (b) setBranchTypeFilter(b.branchType === "대리점" ? "대리점" : "지점");
+            }}
+          />
         )}
 
         <div className="flex flex-wrap items-center gap-2">
@@ -422,6 +408,78 @@ export default function RegionBoard({
           </table>
         </div>
       </main>
+    </div>
+  );
+}
+
+// 완료/미완료를 섞어서 지점 전체, 대리점 전체를 타원 배지로 보여준다.
+// 미완료는 주황색, 완료는 초록색 — 배지를 누르면 아래 표가 그 거점만
+// 보이도록 필터링된다(2026-12-08, 사용자 요청: 미완료만 보이던 것을
+// 완료 포함 전체로, 텍스트 목록을 버튼형 배지로 변경).
+function BranchStatusPanel({
+  title,
+  completedKey,
+  branchesByType,
+  dealersByType,
+  onSelect,
+}: {
+  title: string;
+  completedKey: "submissionCompleted" | "actionCompleted";
+  branchesByType: RegionBranch[];
+  dealersByType: RegionBranch[];
+  onSelect: (branchId: string) => void;
+}) {
+  const incompleteCount =
+    branchesByType.filter((b) => !b[completedKey]).length +
+    dealersByType.filter((b) => !b[completedKey]).length;
+  const totalCount = branchesByType.length + dealersByType.length;
+
+  return (
+    <div className="border rounded-lg p-3 space-y-2 bg-white">
+      <p className="text-base font-medium text-gray-800">
+        {title} <span className="text-gray-400 font-normal">(완료 {totalCount - incompleteCount}/{totalCount})</span>
+      </p>
+      {branchesByType.length > 0 && (
+        <BranchBadgeGroup label="지점" branches={branchesByType} completedKey={completedKey} onSelect={onSelect} />
+      )}
+      {dealersByType.length > 0 && (
+        <BranchBadgeGroup label="대리점" branches={dealersByType} completedKey={completedKey} onSelect={onSelect} />
+      )}
+    </div>
+  );
+}
+
+function BranchBadgeGroup({
+  label,
+  branches,
+  completedKey,
+  onSelect,
+}: {
+  label: string;
+  branches: RegionBranch[];
+  completedKey: "submissionCompleted" | "actionCompleted";
+  onSelect: (branchId: string) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-start gap-1.5">
+      <span className="text-sm font-medium text-gray-500 whitespace-nowrap pt-1">{label}</span>
+      <div className="flex flex-wrap gap-1.5">
+        {branches.map((b) => {
+          const done = b[completedKey];
+          return (
+            <button
+              key={b.id}
+              onClick={() => onSelect(b.id)}
+              className={`${TACTILE_BUTTON} text-sm px-3 py-1 rounded-full font-medium whitespace-nowrap ${
+                done ? "bg-green-100 text-green-800 border border-green-300" : "bg-amber-100 text-amber-800 border border-amber-300"
+              }`}
+              title={done ? "완료" : "미완료"}
+            >
+              {b.name}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
