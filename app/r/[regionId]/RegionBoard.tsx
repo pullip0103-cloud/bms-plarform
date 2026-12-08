@@ -312,7 +312,7 @@ export default function RegionBoard({
 
         {!isPastRound && directiveStageStarted && !lock.actionHqClosed && (
           <BranchStatusPanel
-            title="조치결과 입력 현황"
+            title="조치결과 사진 전송 마감 현황"
             completedKey="actionCompleted"
             branchesByType={branchesByType}
             dealersByType={dealersByType}
