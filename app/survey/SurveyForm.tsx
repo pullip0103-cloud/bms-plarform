@@ -85,27 +85,34 @@ export default function SurveyForm() {
         <div className="space-y-4">
           <h1 className="text-xl font-bold">전수조사 플랫폼 개선 설문조사</h1>
           <p className="text-base text-gray-700 leading-relaxed">{INTRO_TEXT}</p>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <div className="border rounded-lg overflow-hidden bg-white">
-                <Image
-                  src="/survey/branch-example.png"
-                  alt="지점/대리점용 화면 예시"
-                  width={390}
-                  height={844}
-                  className="w-full h-56 object-cover object-top"
-                />
+          <div className="flex flex-col md:flex-row items-center justify-center gap-6 pt-1">
+            <div className="flex flex-col items-center gap-2">
+              <div className="bg-[#1c1c1c] rounded-[28px] p-2.5 shadow-xl w-[170px]">
+                <div className="rounded-[20px] overflow-hidden bg-white">
+                  <Image
+                    src="/survey/branch-example.png"
+                    alt="지점/대리점용 화면 예시"
+                    width={390}
+                    height={844}
+                    className="w-full h-auto"
+                  />
+                </div>
               </div>
               <p className="text-sm text-center text-gray-500 font-medium">지점/대리점용</p>
             </div>
-            <div className="space-y-1.5">
-              <div className="border rounded-lg overflow-hidden bg-white">
+            <div className="flex flex-col items-center gap-2 w-full md:w-auto">
+              <div className="bg-[#1c1c1c] rounded-xl overflow-hidden shadow-xl border border-black/20 w-full max-w-[300px]">
+                <div className="flex gap-1.5 px-3 py-2 bg-[#262626]">
+                  <span className="w-2 h-2 rounded-full bg-[#4a4a4a]" />
+                  <span className="w-2 h-2 rounded-full bg-[#4a4a4a]" />
+                  <span className="w-2 h-2 rounded-full bg-[#4a4a4a]" />
+                </div>
                 <Image
                   src="/survey/region-example.png"
                   alt="지역본부용 화면 예시"
                   width={1200}
                   height={700}
-                  className="w-full h-56 object-cover object-top"
+                  className="w-full h-auto"
                 />
               </div>
               <p className="text-sm text-center text-gray-500 font-medium">지역본부용</p>
