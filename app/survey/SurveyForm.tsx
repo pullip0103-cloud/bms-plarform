@@ -85,10 +85,13 @@ export default function SurveyForm() {
         <div className="space-y-4">
           <h1 className="text-xl font-bold">전수조사 플랫폼 개선 설문조사</h1>
           <p className="text-base text-gray-700 leading-relaxed">{INTRO_TEXT}</p>
+          <p className="text-sm font-bold text-gray-800 text-center pt-2">
+            Post BMS 전수조사 플랫폼(시범 운영 중)
+          </p>
           <div className="flex flex-col md:flex-row items-center justify-center gap-6 pt-1">
             <div className="flex flex-col items-center gap-2">
-              <div className="bg-[#1c1c1c] rounded-[28px] p-2.5 shadow-xl w-[170px]">
-                <div className="rounded-[20px] overflow-hidden bg-white">
+              <div className="bg-[#1c1c1c] rounded-[22px] p-2 shadow-xl w-[120px]">
+                <div className="rounded-[15px] overflow-hidden bg-white">
                   <Image
                     src="/survey/branch-example.png"
                     alt="지점/대리점용 화면 예시"
