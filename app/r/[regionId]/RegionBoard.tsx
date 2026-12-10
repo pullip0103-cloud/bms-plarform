@@ -309,7 +309,7 @@ export default function RegionBoard({
 
         {!isPastRound && !lock.submissionHqClosed && (
           <BranchStatusPanel
-            title="제작물 전송 현황"
+            title="제작물 현황"
             completedKey="submissionCompleted"
             branchesByType={branchesByType}
             dealersByType={dealersByType}
@@ -323,7 +323,7 @@ export default function RegionBoard({
 
         {!isPastRound && directiveStageStarted && !lock.actionHqClosed && (
           <BranchStatusPanel
-            title="조치결과 사진 전송 마감 현황"
+            title="조치결과 현황"
             completedKey="actionCompleted"
             branchesByType={branchesByType}
             dealersByType={dealersByType}
@@ -332,6 +332,10 @@ export default function RegionBoard({
               const b = branches.find((x) => x.id === id);
               if (b) setBranchTypeFilter(b.branchType === "대리점" ? "대리점" : "지점");
             }}
+            // 조치결과 현황 패널에서는 완료 표시를 "완료(제작물 완료건수/조치결과
+            // 완료건수)"로 보여준다 — 이미 위 마감 버튼에서 쓰고 있는 값(제작물
+            // 전송 완료 거점 수)을 그대로 재사용, 새로 계산하지 않음.
+            pairedCompletedCount={branches.length - incompleteSubmission.length}
           />
         )}
 
@@ -433,28 +437,41 @@ function BranchStatusPanel({
   branchesByType,
   dealersByType,
   onSelect,
+  pairedCompletedCount,
 }: {
   title: string;
   completedKey: "submissionCompleted" | "actionCompleted";
   branchesByType: RegionBranch[];
   dealersByType: RegionBranch[];
   onSelect: (branchId: string) => void;
+  // 조치결과 현황 패널에서만 넘어온다 — 제작물 전송 완료 거점 수(이미 위에서
+  // 계산된 값을 그대로 전달받아 재사용). 넘어오면 "완료(X/Y)" 형태로,
+  // 없으면 기존처럼 "완료(N)" 형태로 표시한다.
+  pairedCompletedCount?: number;
 }) {
   const incompleteCount =
     branchesByType.filter((b) => !b[completedKey]).length +
     dealersByType.filter((b) => !b[completedKey]).length;
   const totalCount = branchesByType.length + dealersByType.length;
+  const completedCount = totalCount - incompleteCount;
+  // 버튼(제목) 괄호: 제작물 현황은 전체 건수, 조치결과 현황은 완료건수
+  // (X/Y) 쌍 — 요청받은 두 패턴이 서로 다름을 그대로 반영.
+  const titleCount = pairedCompletedCount === undefined ? totalCount : `${pairedCompletedCount}/${completedCount}`;
+  const completedLabel =
+    pairedCompletedCount === undefined
+      ? `완료(${completedCount})`
+      : `완료(${pairedCompletedCount}/${completedCount})`;
 
   return (
     <div className="border rounded-lg p-3 space-y-2 bg-white">
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-base font-medium text-gray-800">
-          {title} <span className="text-gray-400 font-normal">(완료 {totalCount - incompleteCount}/{totalCount})</span>
+          {title} <span className="text-gray-400 font-normal">({titleCount})</span>
         </p>
         <div className="flex items-center gap-3 text-sm text-gray-500">
           <span className="inline-flex items-center gap-1">
             <span className="inline-block w-3 h-3 rounded-full bg-green-100 border border-green-300" />
-            완료
+            {completedLabel}
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="inline-block w-3 h-3 rounded-full bg-amber-100 border border-amber-300" />
