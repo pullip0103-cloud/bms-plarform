@@ -45,6 +45,17 @@ export type RoundOption = {
 type BranchTypeFilter = "ALL" | "지점" | "대리점";
 const BRANCH_TYPE_ORDER: Record<string, number> = { 지점: 0, 대리점: 1 };
 
+// 거점명 정렬: 영어로 시작하는 이름을 맨 앞에(그 안에서는 알파벳순), 그
+// 뒤에 한글 이름을 가나다순으로 둔다. 상단 현황 패널과 하단 표가 서로 다른
+// 기준으로 정렬돼 순서가 어긋나던 것을 통일하기 위한 공통 비교 함수
+// (2026-12-10, 서부지역본부 "DMC수색" 사례로 발견).
+function compareBranchDisplayName(a: string, b: string) {
+  const aEnglish = /^[A-Za-z]/.test(a);
+  const bEnglish = /^[A-Za-z]/.test(b);
+  if (aEnglish !== bEnglish) return aEnglish ? -1 : 1;
+  return aEnglish ? a.localeCompare(b) : a.localeCompare(b, "ko");
+}
+
 export default function RegionBoard({
   regionId,
   regionName,
@@ -118,7 +129,7 @@ export default function RegionBoard({
       const ai = branchTypeOrder(a.branchId);
       const bi = branchTypeOrder(b.branchId);
       if (ai !== bi) return ai - bi;
-      return branchName(a.branchId).localeCompare(branchName(b.branchId), "ko");
+      return compareBranchDisplayName(branchName(a.branchId), branchName(b.branchId));
     });
   }, [byBranch, branches]);
 
