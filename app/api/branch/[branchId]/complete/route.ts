@@ -33,6 +33,22 @@ export async function POST(
   const field = process === "submission" ? "submissionCompleted" : "actionCompleted";
   const turningOn = process === "submission" ? !ctx.submissionCompleted : !ctx.actionCompleted;
 
+  // 제작물 전송을 마감(켜는 쪽)하려면, 등록된 제작물이 최소 1건 이상
+  // 있어야 한다 — 사진을 하나도 안 올린 채 마감 버튼만 눌러 지역본부
+  // 화면에 "완료"로 잘못 표시되는 걸 막는다. 끄는 쪽(마감 해제)은 항상
+  // 자유롭게 허용.
+  if (process === "submission" && turningOn) {
+    const itemsSnap = await adminDb
+      .collection("items")
+      .where("branchId", "==", branchId)
+      .where("roundId", "==", ctx.roundId)
+      .limit(1)
+      .get();
+    if (itemsSnap.empty) {
+      return NextResponse.json({ error: "NO_ITEMS" }, { status: 409 });
+    }
+  }
+
   // 조치결과 입력을 마감(켜는 쪽)하려면, 조치가 필요한 지침이 배정된
   // 항목 전부가 조치결과 사진을 올린 상태여야 한다 — 끄는 쪽(마감 해제)은
   // 항상 자유롭게 허용.

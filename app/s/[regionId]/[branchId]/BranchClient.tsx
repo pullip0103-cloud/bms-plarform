@@ -142,6 +142,8 @@ export default function BranchClient({
         const data = await res.json().catch(() => ({}));
         if (data.error === "ACTION_INCOMPLETE") {
           alert("조치가 안된 제작물이 있습니다. 모든 조치결과 사진을 올린 후 마감 버튼을 눌러주세요");
+        } else if (data.error === "NO_ITEMS") {
+          alert("등록된 제작물이 없습니다. 제작물 사진을 1건이상 등록한 후 마감해주세요.");
         } else {
           alert("처리에 실패했습니다.");
         }
