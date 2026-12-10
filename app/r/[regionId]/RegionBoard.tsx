@@ -111,6 +111,21 @@ export default function RegionBoard({
   // 원칙, 2026-10-27).
   const directiveStageStarted = items.some((i) => i.directiveCode !== null);
 
+  // 거점 배지 괄호에 쓰는 건수: 제작물(items) 개수와 그중 조치결과가
+  // 완료된(deriveItemState === "ACTION_DONE") 개수를 거점별로 집계한다.
+  // RegionBoard가 이미 들고 있는 items state를 한 번만 순회해 Map으로
+  // 만들 뿐, 추가 Firestore 쿼리는 전혀 없다(2026-12-10).
+  const branchCounts = useMemo(() => {
+    const m = new Map<string, { itemCount: number; actionDoneCount: number }>();
+    for (const i of items) {
+      const entry = m.get(i.branchId) ?? { itemCount: 0, actionDoneCount: 0 };
+      entry.itemCount += 1;
+      if (deriveItemState(i) === "ACTION_DONE") entry.actionDoneCount += 1;
+      m.set(i.branchId, entry);
+    }
+    return m;
+  }, [items]);
+
   const branchesForFilter =
     branchTypeFilter === "ALL" ? branches : branches.filter((b) => b.branchType === branchTypeFilter);
 
@@ -313,6 +328,7 @@ export default function RegionBoard({
             completedKey="submissionCompleted"
             branchesByType={branchesByType}
             dealersByType={dealersByType}
+            branchCounts={branchCounts}
             onSelect={(id) => {
               setSelectedBranchId(id);
               const b = branches.find((x) => x.id === id);
@@ -327,6 +343,7 @@ export default function RegionBoard({
             completedKey="actionCompleted"
             branchesByType={branchesByType}
             dealersByType={dealersByType}
+            branchCounts={branchCounts}
             onSelect={(id) => {
               setSelectedBranchId(id);
               const b = branches.find((x) => x.id === id);
@@ -436,6 +453,7 @@ function BranchStatusPanel({
   completedKey,
   branchesByType,
   dealersByType,
+  branchCounts,
   onSelect,
   pairedCompletedCount,
 }: {
@@ -443,6 +461,9 @@ function BranchStatusPanel({
   completedKey: "submissionCompleted" | "actionCompleted";
   branchesByType: RegionBranch[];
   dealersByType: RegionBranch[];
+  // 거점별 제작물/조치결과 완료 건수(배지 괄호 표시용) — RegionBoard에서
+  // items를 한 번 순회해 만든 Map을 그대로 전달받는다.
+  branchCounts: Map<string, { itemCount: number; actionDoneCount: number }>;
   onSelect: (branchId: string) => void;
   // 조치결과 현황 패널에서만 넘어온다 — 제작물 전송 완료 거점 수(이미 위에서
   // 계산된 값을 그대로 전달받아 재사용). 넘어오면 "완료(X/Y)" 형태로,
@@ -480,10 +501,22 @@ function BranchStatusPanel({
         </div>
       </div>
       {branchesByType.length > 0 && (
-        <BranchBadgeGroup label="지점" branches={branchesByType} completedKey={completedKey} onSelect={onSelect} />
+        <BranchBadgeGroup
+          label="지점"
+          branches={branchesByType}
+          completedKey={completedKey}
+          branchCounts={branchCounts}
+          onSelect={onSelect}
+        />
       )}
       {dealersByType.length > 0 && (
-        <BranchBadgeGroup label="대리점" branches={dealersByType} completedKey={completedKey} onSelect={onSelect} />
+        <BranchBadgeGroup
+          label="대리점"
+          branches={dealersByType}
+          completedKey={completedKey}
+          branchCounts={branchCounts}
+          onSelect={onSelect}
+        />
       )}
     </div>
   );
@@ -493,11 +526,13 @@ function BranchBadgeGroup({
   label,
   branches,
   completedKey,
+  branchCounts,
   onSelect,
 }: {
   label: string;
   branches: RegionBranch[];
   completedKey: "submissionCompleted" | "actionCompleted";
+  branchCounts: Map<string, { itemCount: number; actionDoneCount: number }>;
   onSelect: (branchId: string) => void;
 }) {
   return (
@@ -506,6 +541,10 @@ function BranchBadgeGroup({
       <div className="flex flex-wrap gap-1.5">
         {branches.map((b) => {
           const done = b[completedKey];
+          // 괄호 안 숫자: (제작물 개수/조치결과 완료 개수). 제작물이 아직
+          // 하나도 없는 거점은 Map에 키가 없으므로 "(0/0)"으로 자연스럽게
+          // 처리된다(에러/undefined 노출 없음).
+          const counts = branchCounts.get(b.id) ?? { itemCount: 0, actionDoneCount: 0 };
           return (
             <button
               key={b.id}
@@ -515,7 +554,7 @@ function BranchBadgeGroup({
               }`}
               title={done ? "완료" : "미완료"}
             >
-              {b.name}
+              {b.name} ({counts.itemCount}/{counts.actionDoneCount})
             </button>
           );
         })}
