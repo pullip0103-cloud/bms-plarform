@@ -126,6 +126,15 @@ export default function RegionBoard({
     return m;
   }, [items]);
 
+  // 패널 제목 괄호에 쓰는 지역본부 전체 합계(거점 단위가 아니라 제작물/
+  // 조치결과 "개수" 단위) — branchCounts를 거점별로 또 더하지 않고 items를
+  // 바로 써서 구한다(2026-12-10).
+  const totalItemCount = items.length;
+  const totalActionDoneCount = useMemo(
+    () => items.filter((i) => deriveItemState(i) === "ACTION_DONE").length,
+    [items]
+  );
+
   const branchesForFilter =
     branchTypeFilter === "ALL" ? branches : branches.filter((b) => b.branchType === branchTypeFilter);
 
@@ -329,6 +338,7 @@ export default function RegionBoard({
             branchesByType={branchesByType}
             dealersByType={dealersByType}
             branchCounts={branchCounts}
+            totalItemCount={totalItemCount}
             onSelect={(id) => {
               setSelectedBranchId(id);
               const b = branches.find((x) => x.id === id);
@@ -344,15 +354,14 @@ export default function RegionBoard({
             branchesByType={branchesByType}
             dealersByType={dealersByType}
             branchCounts={branchCounts}
+            totalItemCount={totalItemCount}
+            totalActionDoneCount={totalActionDoneCount}
+            showActionCount
             onSelect={(id) => {
               setSelectedBranchId(id);
               const b = branches.find((x) => x.id === id);
               if (b) setBranchTypeFilter(b.branchType === "대리점" ? "대리점" : "지점");
             }}
-            // 조치결과 현황 패널에서는 완료 표시를 "완료(제작물 완료건수/조치결과
-            // 완료건수)"로 보여준다 — 이미 위 마감 버튼에서 쓰고 있는 값(제작물
-            // 전송 완료 거점 수)을 그대로 재사용, 새로 계산하지 않음.
-            pairedCompletedCount={branches.length - incompleteSubmission.length}
           />
         )}
 
@@ -455,7 +464,9 @@ function BranchStatusPanel({
   dealersByType,
   branchCounts,
   onSelect,
-  pairedCompletedCount,
+  totalItemCount,
+  totalActionDoneCount,
+  showActionCount,
 }: {
   title: string;
   completedKey: "submissionCompleted" | "actionCompleted";
@@ -465,34 +476,31 @@ function BranchStatusPanel({
   // items를 한 번 순회해 만든 Map을 그대로 전달받는다.
   branchCounts: Map<string, { itemCount: number; actionDoneCount: number }>;
   onSelect: (branchId: string) => void;
-  // 조치결과 현황 패널에서만 넘어온다 — 제작물 전송 완료 거점 수(이미 위에서
-  // 계산된 값을 그대로 전달받아 재사용). 넘어오면 "완료(X/Y)" 형태로,
-  // 없으면 기존처럼 "완료(N)" 형태로 표시한다.
-  pairedCompletedCount?: number;
+  // 지역본부 전체 제작물 개수(아이템 단위, 거점수 아님) — 두 패널 제목에
+  // 모두 쓰인다.
+  totalItemCount: number;
+  // 조치결과 현황 패널에서만 넘어온다 — 조치결과 완료된 아이템 총 개수.
+  totalActionDoneCount?: number;
+  // true면 조치결과 현황 패널(제목에 "/조치결과 개수 M" 추가, 거점 배지에
+  // 두 번째 숫자 표시) — completedKey==="actionCompleted"와 사실상 같은
+  // 의미지만, 호출부 의도를 명시적으로 드러내기 위해 별도 플래그로 받는다.
+  showActionCount?: boolean;
 }) {
-  const incompleteCount =
-    branchesByType.filter((b) => !b[completedKey]).length +
-    dealersByType.filter((b) => !b[completedKey]).length;
-  const totalCount = branchesByType.length + dealersByType.length;
-  const completedCount = totalCount - incompleteCount;
-  // 버튼(제목) 괄호: 제작물 현황은 전체 건수, 조치결과 현황은 완료건수
-  // (X/Y) 쌍 — 요청받은 두 패턴이 서로 다름을 그대로 반영.
-  const titleCount = pairedCompletedCount === undefined ? totalCount : `${pairedCompletedCount}/${completedCount}`;
-  const completedLabel =
-    pairedCompletedCount === undefined
-      ? `완료(${completedCount})`
-      : `완료(${pairedCompletedCount}/${completedCount})`;
-
   return (
     <div className="border rounded-lg p-3 space-y-2 bg-white">
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-base font-medium text-gray-800">
-          {title} <span className="text-gray-400 font-normal">({titleCount})</span>
+          {title}{" "}
+          <span className="text-gray-400 font-normal">
+            {showActionCount
+              ? `(제작물 개수 ${totalItemCount} / 조치결과 개수 ${totalActionDoneCount ?? 0})`
+              : `(제작물 개수 ${totalItemCount})`}
+          </span>
         </p>
         <div className="flex items-center gap-3 text-sm text-gray-500">
           <span className="inline-flex items-center gap-1">
             <span className="inline-block w-3 h-3 rounded-full bg-green-100 border border-green-300" />
-            {completedLabel}
+            완료
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="inline-block w-3 h-3 rounded-full bg-amber-100 border border-amber-300" />
@@ -507,6 +515,7 @@ function BranchStatusPanel({
           completedKey={completedKey}
           branchCounts={branchCounts}
           onSelect={onSelect}
+          showActionCount={showActionCount}
         />
       )}
       {dealersByType.length > 0 && (
@@ -516,6 +525,7 @@ function BranchStatusPanel({
           completedKey={completedKey}
           branchCounts={branchCounts}
           onSelect={onSelect}
+          showActionCount={showActionCount}
         />
       )}
     </div>
@@ -528,12 +538,16 @@ function BranchBadgeGroup({
   completedKey,
   branchCounts,
   onSelect,
+  showActionCount,
 }: {
   label: string;
   branches: RegionBranch[];
   completedKey: "submissionCompleted" | "actionCompleted";
   branchCounts: Map<string, { itemCount: number; actionDoneCount: number }>;
   onSelect: (branchId: string) => void;
+  // true(조치결과 현황 패널)면 "(제작물개수/조치결과완료개수)" 두 숫자,
+  // false/undefined(제작물 현황 패널)면 "(제작물개수)" 숫자 하나만 표시.
+  showActionCount?: boolean;
 }) {
   return (
     <div className="flex flex-wrap items-start gap-1.5">
@@ -541,9 +555,9 @@ function BranchBadgeGroup({
       <div className="flex flex-wrap gap-1.5">
         {branches.map((b) => {
           const done = b[completedKey];
-          // 괄호 안 숫자: (제작물 개수/조치결과 완료 개수). 제작물이 아직
-          // 하나도 없는 거점은 Map에 키가 없으므로 "(0/0)"으로 자연스럽게
-          // 처리된다(에러/undefined 노출 없음).
+          // 괄호 안 숫자: 제작물이 아직 하나도 없는 거점은 Map에 키가
+          // 없으므로 "(0)"/"(0/0)"으로 자연스럽게 처리된다(에러/undefined
+          // 노출 없음).
           const counts = branchCounts.get(b.id) ?? { itemCount: 0, actionDoneCount: 0 };
           return (
             <button
@@ -554,7 +568,7 @@ function BranchBadgeGroup({
               }`}
               title={done ? "완료" : "미완료"}
             >
-              {b.name} ({counts.itemCount}/{counts.actionDoneCount})
+              {b.name} ({showActionCount ? `${counts.itemCount}/${counts.actionDoneCount}` : counts.itemCount})
             </button>
           );
         })}
