@@ -457,6 +457,11 @@ function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[
     });
   }
 
+  // 전체 지역본부의 제작물 전송이 모두 본사 마감되었으면 지금 진행중인 단계는
+  // 조치코드 배포 단계, 아니면 아직 제작물 전송 단계로 본다 — 둘 중 진행중인
+  // 단계만 빨간 글씨로 하이라이트하고 나머지는 회색으로 흐리게 표시한다(2026-12-11).
+  const isActionStage = regionStatuses.length > 0 && regionStatuses.every((r) => r.isClosed);
+
   return (
     <section className="bg-white border rounded-lg p-4 space-y-3">
       <h2 className="font-bold">지역본부별 마감 현황</h2>
@@ -465,12 +470,26 @@ function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[
       </p>
       <div className="flex justify-end gap-4 pr-1">
         <div className="w-[220px] text-center">
-          <span className="inline-block text-sm font-bold text-slate-700 bg-slate-100 border border-slate-300 rounded-md px-3 py-1.5">
+          <span
+            className={
+              "inline-block text-sm font-bold rounded-md px-3 py-1.5 border " +
+              (isActionStage
+                ? "text-gray-400 bg-gray-100 border-gray-200"
+                : "text-red-600 bg-red-50 border-red-300")
+            }
+          >
             제작물 전송 단계
           </span>
         </div>
         <div className="w-[220px] text-center">
-          <span className="inline-block text-sm font-bold text-orange-800 bg-orange-50 border border-orange-300 rounded-md px-3 py-1.5">
+          <span
+            className={
+              "inline-block text-sm font-bold rounded-md px-3 py-1.5 border " +
+              (isActionStage
+                ? "text-red-600 bg-red-50 border-red-300"
+                : "text-gray-400 bg-gray-100 border-gray-200")
+            }
+          >
             조치코드 배포 단계
           </span>
         </div>
