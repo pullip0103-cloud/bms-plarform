@@ -464,8 +464,16 @@ function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[
         펼치면 소속 지점/대리점 전체가 마감/미마감 뱃지로 보입니다.
       </p>
       <div className="flex justify-end gap-4 pr-1">
-        <span className="text-xs font-bold text-gray-500 w-[220px] text-center">제작물 전송 단계</span>
-        <span className="text-xs font-bold text-gray-500 w-[220px] text-center">조치코드 배포 단계</span>
+        <div className="w-[220px] text-center">
+          <span className="inline-block text-sm font-bold text-slate-700 bg-slate-100 border border-slate-300 rounded-md px-3 py-1.5">
+            제작물 전송 단계
+          </span>
+        </div>
+        <div className="w-[220px] text-center">
+          <span className="inline-block text-sm font-bold text-orange-800 bg-orange-50 border border-orange-300 rounded-md px-3 py-1.5">
+            조치코드 배포 단계
+          </span>
+        </div>
         <span className="w-[88px]" />
       </div>
       <div className="border rounded divide-y">
