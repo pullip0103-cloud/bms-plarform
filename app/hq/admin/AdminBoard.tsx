@@ -29,6 +29,9 @@ export type RegionStatus = {
   isClosed: boolean;
   actionIsSubmitted: boolean;
   actionIsClosed: boolean;
+  // 본사가 이 지역본부에 조치 지침을 배포했는지 — 조치결과 뱃지의 "조치 코드
+  // 배포 전"/"지역본부 확인중" 구분에 쓴다(2026-12-11).
+  directivePublished: boolean;
   totalBranches: number;
   completedBranches: number;
   actionCompletedBranches: number;
@@ -460,6 +463,11 @@ function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[
       <p className="text-sm text-gray-500">
         펼치면 소속 지점/대리점 전체가 마감/미마감 뱃지로 보입니다.
       </p>
+      <div className="flex justify-end gap-4 pr-1">
+        <span className="text-xs font-bold text-gray-500 w-[220px] text-center">제작물 전송 단계</span>
+        <span className="text-xs font-bold text-gray-500 w-[220px] text-center">조치코드 배포 단계</span>
+        <span className="w-[88px]" />
+      </div>
       <div className="border rounded divide-y">
         {regionStatuses.map((r) => {
           const isOpen = expanded.has(r.id);
@@ -521,9 +529,13 @@ function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[
                       <span className="text-xs font-medium px-2 py-1 rounded bg-blue-100 text-blue-800">
                         지역본부 마감
                       </span>
-                    ) : (
+                    ) : r.directivePublished ? (
                       <span className="text-xs font-medium px-2 py-1 rounded bg-amber-100 text-amber-800">
                         지역본부 확인중
+                      </span>
+                    ) : (
+                      <span className="text-xs font-medium px-2 py-1 rounded bg-gray-100 text-gray-500">
+                        조치 코드 배포 전
                       </span>
                     )}
                   </div>

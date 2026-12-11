@@ -80,6 +80,7 @@ export default async function AdminPage() {
           isClosed: lock.submissionHqClosed,
           actionIsSubmitted: lock.actionRegionClosed,
           actionIsClosed: lock.actionHqClosed,
+          directivePublished: lock.directivePublished,
           totalBranches: regionBranches.length,
           completedBranches: regionBranches.filter((b) => b.isCompleted).length,
           actionCompletedBranches: regionBranches.filter((b) => b.isActionCompleted).length,
