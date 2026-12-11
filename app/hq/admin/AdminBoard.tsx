@@ -473,9 +473,21 @@ function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[
           return (
             <div key={r.id}>
               <div className="flex items-center justify-between px-3 py-2.5 flex-wrap gap-y-2">
-                <Link href={`/hq/${r.id}`} className="font-medium text-blue-600 hover:underline">
-                  {r.name}
-                </Link>
+                <div className="flex items-center gap-2">
+                  <span className="font-medium">{r.name}</span>
+                  <Link
+                    href={`/hq/${r.id}`}
+                    className="text-xs font-medium px-2 py-1 rounded border bg-gray-900 text-white hover:bg-gray-700"
+                  >
+                    본사화면
+                  </Link>
+                  <Link
+                    href={`/r/${r.id}`}
+                    className="text-xs font-medium px-2 py-1 rounded border text-gray-700 hover:bg-gray-50"
+                  >
+                    지역본부화면
+                  </Link>
+                </div>
                 <div className="flex items-center gap-4">
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-gray-400">제작물 전송</span>
