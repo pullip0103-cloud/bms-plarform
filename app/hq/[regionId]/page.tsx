@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { resolveRegion } from "@/lib/authz";
 import { adminDb } from "@/lib/firebase/admin";
 import { getRegionLockStatus } from "@/lib/regionLock";
+import { getCompletedBranchIds } from "@/lib/branchLock";
 import { activeBranchesByRegionQuery } from "@/lib/activeBranches";
 import HqRegionBoard, {
   type HqItem,
@@ -77,10 +78,12 @@ export default async function HqRegionPage({
       })
     : [];
 
-  const [branchDocs, codeDocs, activeBranchesSnap] = await Promise.all([
+  const [branchDocs, codeDocs, activeBranchesSnap, completedSubmissionIds, completedActionIds] = await Promise.all([
     Promise.all(Array.from(branchIds).map((id) => adminDb.collection("branches").doc(id).get())),
     Promise.all(Array.from(codeIds).map((id) => adminDb.collection("directiveCodes").doc(id).get())),
     activeBranchesByRegionQuery(regionId).get(),
+    selectedRoundId ? getCompletedBranchIds(selectedRoundId, regionId, "submission") : Promise.resolve(new Set<string>()),
+    selectedRoundId ? getCompletedBranchIds(selectedRoundId, regionId, "action") : Promise.resolve(new Set<string>()),
   ]);
   const branchById = new Map(branchDocs.filter((d) => d.exists).map((d) => [d.id, d.data()!]));
   const codeById = new Map(codeDocs.filter((d) => d.exists).map((d) => [d.id, d.data()!]));
@@ -88,6 +91,8 @@ export default async function HqRegionPage({
     id: d.id,
     name: d.data().name as string,
     branchType: d.data().branchType as string,
+    submissionCompleted: completedSubmissionIds.has(d.id),
+    actionCompleted: completedActionIds.has(d.id),
   }));
 
   const items: HqItem[] = rawItems.map((item) => ({

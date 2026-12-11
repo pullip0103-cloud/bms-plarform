@@ -7,6 +7,7 @@ import { deriveItemState } from "@/lib/itemProgress";
 import { TACTILE_BUTTON } from "@/lib/tactileButton";
 import PhotoLightbox from "@/app/components/PhotoLightbox";
 import ScreenBadge from "@/app/components/ScreenBadge";
+import { BranchStatusPanel } from "@/app/components/BranchStatusPanel";
 
 export type RegionItem = {
   id: string;
@@ -102,14 +103,14 @@ export default function RegionBoard({
   // 따라 색이 다른 타원 배지로 전부 보여준다(완료 포함 — 2026-12-08).
   const branchesByType = branches.filter((b) => b.branchType === "지점");
   const dealersByType = branches.filter((b) => b.branchType === "대리점");
-  // 본사가 조치 지침을 배정하면(directiveCode가 보이면) 그때부터 조치결과
-  // 입력 버튼/경고를 "추가로" 보여준다 — 전부 "유지"처럼 조치가 필요 없는
-  // 지침이어도 소속 지점/대리점이 조치결과 입력을 마감할 수 있어야 하므로
-  // 조치가 "필요한" 항목 존재 여부가 아니라 지침 배정 자체로 판단한다.
+  // 본사가 조치 지침을 "배포"하면 그때부터 조치결과 입력 버튼/경고와
+  // 조치결과 현황 패널을 추가로 보여준다 — 지침 코드 입력 자체는 배포 전에도
+  // 가능하지만(초안), 현장(지역본부/지점)에는 배포 전까지 전혀 노출되지
+  // 않으므로 이 화면의 기준도 directivePublished로 통일한다(2026-12-11).
   // 제작물 전송 버튼은 조치 단계가 시작된 뒤에도 계속 보인다 — 조치결과
   // 단계에서도 새 제작물이 등록될 수 있기 때문(지점/대리점용과 같은
   // 원칙, 2026-10-27).
-  const directiveStageStarted = items.some((i) => i.directiveCode !== null);
+  const directiveStageStarted = lock.directivePublished;
 
   // 거점 배지 괄호에 쓰는 건수: 제작물(items) 개수와 그중 조치결과가
   // 완료된(deriveItemState === "ACTION_DONE") 개수를 거점별로 집계한다.
@@ -331,7 +332,7 @@ export default function RegionBoard({
           </div>
         )}
 
-        {!isPastRound && !lock.submissionHqClosed && (
+        {!isPastRound && (
           <BranchStatusPanel
             title="제작물 현황"
             completedKey="submissionCompleted"
@@ -347,7 +348,7 @@ export default function RegionBoard({
           />
         )}
 
-        {!isPastRound && directiveStageStarted && !lock.actionHqClosed && (
+        {!isPastRound && directiveStageStarted && (
           <BranchStatusPanel
             title="조치결과 현황"
             completedKey="actionCompleted"
@@ -449,130 +450,6 @@ export default function RegionBoard({
           </table>
         </div>
       </main>
-    </div>
-  );
-}
-
-// 완료/미완료를 섞어서 지점 전체, 대리점 전체를 타원 배지로 보여준다.
-// 미완료는 주황색, 완료는 초록색 — 배지를 누르면 아래 표가 그 거점만
-// 보이도록 필터링된다(2026-12-08, 사용자 요청: 미완료만 보이던 것을
-// 완료 포함 전체로, 텍스트 목록을 버튼형 배지로 변경).
-function BranchStatusPanel({
-  title,
-  completedKey,
-  branchesByType,
-  dealersByType,
-  branchCounts,
-  onSelect,
-  totalItemCount,
-  totalActionDoneCount,
-  showActionCount,
-}: {
-  title: string;
-  completedKey: "submissionCompleted" | "actionCompleted";
-  branchesByType: RegionBranch[];
-  dealersByType: RegionBranch[];
-  // 거점별 제작물/조치결과 완료 건수(배지 괄호 표시용) — RegionBoard에서
-  // items를 한 번 순회해 만든 Map을 그대로 전달받는다.
-  branchCounts: Map<string, { itemCount: number; actionDoneCount: number }>;
-  onSelect: (branchId: string) => void;
-  // 지역본부 전체 제작물 개수(아이템 단위, 거점수 아님) — 두 패널 제목에
-  // 모두 쓰인다.
-  totalItemCount: number;
-  // 조치결과 현황 패널에서만 넘어온다 — 조치결과 완료된 아이템 총 개수.
-  totalActionDoneCount?: number;
-  // true면 조치결과 현황 패널(제목에 "/조치결과 개수 M" 추가, 거점 배지에
-  // 두 번째 숫자 표시) — completedKey==="actionCompleted"와 사실상 같은
-  // 의미지만, 호출부 의도를 명시적으로 드러내기 위해 별도 플래그로 받는다.
-  showActionCount?: boolean;
-}) {
-  return (
-    <div className="border rounded-lg p-3 space-y-2 bg-white">
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="text-base font-medium text-gray-800">
-          {title}{" "}
-          <span className="text-gray-400 font-normal">
-            {showActionCount
-              ? `(제작물 개수 ${totalItemCount} / 조치결과 개수 ${totalActionDoneCount ?? 0})`
-              : `(제작물 개수 ${totalItemCount})`}
-          </span>
-        </p>
-        <div className="flex items-center gap-3 text-sm text-gray-500">
-          <span className="inline-flex items-center gap-1">
-            <span className="inline-block w-3 h-3 rounded-full bg-green-100 border border-green-300" />
-            완료
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="inline-block w-3 h-3 rounded-full bg-amber-100 border border-amber-300" />
-            미완료
-          </span>
-        </div>
-      </div>
-      {branchesByType.length > 0 && (
-        <BranchBadgeGroup
-          label="지점"
-          branches={branchesByType}
-          completedKey={completedKey}
-          branchCounts={branchCounts}
-          onSelect={onSelect}
-          showActionCount={showActionCount}
-        />
-      )}
-      {dealersByType.length > 0 && (
-        <BranchBadgeGroup
-          label="대리점"
-          branches={dealersByType}
-          completedKey={completedKey}
-          branchCounts={branchCounts}
-          onSelect={onSelect}
-          showActionCount={showActionCount}
-        />
-      )}
-    </div>
-  );
-}
-
-function BranchBadgeGroup({
-  label,
-  branches,
-  completedKey,
-  branchCounts,
-  onSelect,
-  showActionCount,
-}: {
-  label: string;
-  branches: RegionBranch[];
-  completedKey: "submissionCompleted" | "actionCompleted";
-  branchCounts: Map<string, { itemCount: number; actionDoneCount: number }>;
-  onSelect: (branchId: string) => void;
-  // true(조치결과 현황 패널)면 "(제작물개수/조치결과완료개수)" 두 숫자,
-  // false/undefined(제작물 현황 패널)면 "(제작물개수)" 숫자 하나만 표시.
-  showActionCount?: boolean;
-}) {
-  return (
-    <div className="flex flex-wrap items-start gap-1.5">
-      <span className="text-sm font-medium text-gray-500 whitespace-nowrap pt-1">{label}</span>
-      <div className="flex flex-wrap gap-1.5">
-        {branches.map((b) => {
-          const done = b[completedKey];
-          // 괄호 안 숫자: 제작물이 아직 하나도 없는 거점은 Map에 키가
-          // 없으므로 "(0)"/"(0/0)"으로 자연스럽게 처리된다(에러/undefined
-          // 노출 없음).
-          const counts = branchCounts.get(b.id) ?? { itemCount: 0, actionDoneCount: 0 };
-          return (
-            <button
-              key={b.id}
-              onClick={() => onSelect(b.id)}
-              className={`${TACTILE_BUTTON} text-sm px-3 py-1 rounded-full font-medium whitespace-nowrap ${
-                done ? "bg-green-100 text-green-800 border border-green-300" : "bg-amber-100 text-amber-800 border border-amber-300"
-              }`}
-              title={done ? "완료" : "미완료"}
-            >
-              {b.name} ({showActionCount ? `${counts.itemCount}/${counts.actionDoneCount}` : counts.itemCount})
-            </button>
-          );
-        })}
-      </div>
     </div>
   );
 }

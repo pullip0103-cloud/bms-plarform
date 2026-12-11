@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DERIVED_STATE_LABEL, DERIVED_STATE_BADGE_COLOR } from "@/lib/constants";
@@ -8,6 +8,7 @@ import { deriveItemState } from "@/lib/itemProgress";
 import { TACTILE_BUTTON } from "@/lib/tactileButton";
 import PhotoLightbox from "@/app/components/PhotoLightbox";
 import ScreenBadge from "@/app/components/ScreenBadge";
+import { BranchStatusPanel } from "@/app/components/BranchStatusPanel";
 
 export type HqItem = {
   id: string;
@@ -32,6 +33,8 @@ export type HqBranch = {
   id: string;
   name: string;
   branchType: string;
+  submissionCompleted: boolean;
+  actionCompleted: boolean;
 };
 
 export type HqLock = {
@@ -83,6 +86,32 @@ export default function HqRegionBoard({
   const [branchTypeFilter, setBranchTypeFilter] = useState<BranchTypeFilter>("ALL");
   // 전체 지점/대리점 보기(기본) / 특정 한 곳만 보기 — 지역본부용과 동일한 패턴.
   const [selectedBranchId, setSelectedBranchId] = useState<string>("ALL");
+
+  // 본사가 조치 지침을 "배포"하면 그때부터 조치결과 현황 패널을 추가로
+  // 보여준다 — 지역본부용(/r)과 동일한 기준(directivePublished, 2026-12-11).
+  const directiveStageStarted = lock.directivePublished;
+
+  // 지역본부용(/r)과 동일한 패널을 본사용에도 똑같이 보여주기 위한 집계 —
+  // 거점별 제작물/조치결과완료 건수(배지 괄호 표시용)와 지역본부 전체 합계.
+  // 이미 들고 있는 items state를 한 번만 순회할 뿐, 추가 Firestore 쿼리는
+  // 없다(2026-12-11).
+  const branchCounts = useMemo(() => {
+    const m = new Map<string, { itemCount: number; actionDoneCount: number }>();
+    for (const i of items) {
+      const entry = m.get(i.branchId) ?? { itemCount: 0, actionDoneCount: 0 };
+      entry.itemCount += 1;
+      if (deriveItemState(i) === "ACTION_DONE") entry.actionDoneCount += 1;
+      m.set(i.branchId, entry);
+    }
+    return m;
+  }, [items]);
+  const totalItemCount = items.length;
+  const totalActionDoneCount = useMemo(
+    () => items.filter((i) => deriveItemState(i) === "ACTION_DONE").length,
+    [items]
+  );
+  const branchesByType = branches.filter((b) => b.branchType === "지점");
+  const dealersByType = branches.filter((b) => b.branchType === "대리점");
 
   const branchesForFilter =
     branchTypeFilter === "ALL" ? branches : branches.filter((b) => b.branchType === branchTypeFilter);
@@ -320,6 +349,40 @@ export default function HqRegionBoard({
           <p className="text-sm text-gray-400">
             조치 지침은 아직 배포되지 않았습니다 — 지역본부/지점 화면에는 보이지 않고, 여기서 입력한 내용은 초안으로만 저장됩니다.
           </p>
+        )}
+
+        {!isPastRound && (
+          <BranchStatusPanel
+            title="제작물 현황"
+            completedKey="submissionCompleted"
+            branchesByType={branchesByType}
+            dealersByType={dealersByType}
+            branchCounts={branchCounts}
+            totalItemCount={totalItemCount}
+            onSelect={(id) => {
+              setSelectedBranchId(id);
+              const b = branches.find((x) => x.id === id);
+              if (b) setBranchTypeFilter(b.branchType === "대리점" ? "대리점" : "지점");
+            }}
+          />
+        )}
+
+        {!isPastRound && directiveStageStarted && (
+          <BranchStatusPanel
+            title="조치결과 현황"
+            completedKey="actionCompleted"
+            branchesByType={branchesByType}
+            dealersByType={dealersByType}
+            branchCounts={branchCounts}
+            totalItemCount={totalItemCount}
+            totalActionDoneCount={totalActionDoneCount}
+            showActionCount
+            onSelect={(id) => {
+              setSelectedBranchId(id);
+              const b = branches.find((x) => x.id === id);
+              if (b) setBranchTypeFilter(b.branchType === "대리점" ? "대리점" : "지점");
+            }}
+          />
         )}
       </header>
 
