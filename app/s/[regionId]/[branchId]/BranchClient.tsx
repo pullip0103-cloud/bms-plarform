@@ -11,6 +11,8 @@ import { TACTILE_BUTTON } from "@/lib/tactileButton";
 import ScreenBadge from "@/app/components/ScreenBadge";
 import CameraCapture, { releaseCameraStream } from "@/app/components/CameraCapture";
 import { isKakaoInAppBrowser } from "@/lib/inAppBrowser";
+import { hasParticipatedInSurveyTest, SURVEY_TEST_URL } from "@/lib/surveyTestGate";
+import SurveyGateModal from "@/app/components/SurveyGateModal";
 
 type Item = {
   id: string;
@@ -82,6 +84,8 @@ export default function BranchClient({
 
   const [submissionBusy, setSubmissionBusy] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
+  // [TEST ONLY] — lib/surveyTestGate.ts 참고, 실제 라운드 전환 시 삭제.
+  const [showSurveyGateModal, setShowSurveyGateModal] = useState(false);
 
   if (loading) return <Centered>불러오는 중...</Centered>;
   if (error) return <Centered>{error}</Centered>;
@@ -130,6 +134,13 @@ export default function BranchClient({
   }
 
   async function toggleLock(process: "submission" | "action") {
+    // [TEST ONLY] 조치결과 입력을 "마감"하려는 시도(이미 마감된 걸 되돌리는
+    // 것은 제외)에 한해 설문조사 참여를 선행 조건으로 건다 — 실제 라운드
+    // 전환 시 이 블록은 삭제할 것(lib/surveyTestGate.ts 참고).
+    if (process === "action" && !ctx?.actionCompleted && !hasParticipatedInSurveyTest()) {
+      setShowSurveyGateModal(true);
+      return;
+    }
     const setBusy = process === "submission" ? setSubmissionBusy : setActionBusy;
     setBusy(true);
     try {
@@ -253,19 +264,34 @@ export default function BranchClient({
                 지역본부 조치결과 입력 마감됨
               </span>
             ) : (
-              <button
-                onClick={() => toggleLock("action")}
-                disabled={actionBusy}
-                className={`${TACTILE_BUTTON} px-4 py-2.5 text-sm whitespace-nowrap ${
-                  ctx.actionCompleted ? "bg-white border text-gray-700" : "bg-green-600 text-white"
-                }`}
-              >
-                {ctx.actionCompleted ? "조치결과 입력 수정" : "조치결과 입력 마감"}
-              </button>
+              <>
+                <button
+                  onClick={() => toggleLock("action")}
+                  disabled={actionBusy}
+                  className={`${TACTILE_BUTTON} px-4 py-2.5 text-sm whitespace-nowrap ${
+                    ctx.actionCompleted ? "bg-white border text-gray-700" : "bg-green-600 text-white"
+                  }`}
+                >
+                  {ctx.actionCompleted ? "조치결과 입력 수정" : "조치결과 입력 마감"}
+                </button>
+                {/* [TEST ONLY] — lib/surveyTestGate.ts 참고, 실제 라운드 전환 시 삭제 */}
+                <a
+                  href={SURVEY_TEST_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`${TACTILE_BUTTON} px-4 py-2.5 text-sm whitespace-nowrap bg-red-600 text-white`}
+                >
+                  설문조사 참여하기
+                </a>
+              </>
             )}
           </div>
         )}
       </header>
+
+      {showSurveyGateModal && (
+        <SurveyGateModal onClose={() => setShowSurveyGateModal(false)} />
+      )}
 
       <main className="px-4 md:px-6 py-4">
         {/* 본사가 조치 지침을 배정한 뒤에는(directiveStageStarted) "본사가

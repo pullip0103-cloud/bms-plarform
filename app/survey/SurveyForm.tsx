@@ -11,6 +11,7 @@ import {
   type ChoiceQuestion,
   type SurveyRole,
 } from "@/lib/surveyQuestions";
+import { markSurveyTestParticipated } from "@/lib/surveyTestGate";
 
 type ChoiceState = Record<ChoiceQuestion["id"], string[]>;
 type OtherState = Record<ChoiceQuestion["id"], string>;
@@ -60,6 +61,7 @@ export default function SurveyForm() {
         alert("제출에 실패했습니다. 다시 시도해주세요.");
         return;
       }
+      markSurveyTestParticipated();
       setDone(true);
     } finally {
       setBusy(false);

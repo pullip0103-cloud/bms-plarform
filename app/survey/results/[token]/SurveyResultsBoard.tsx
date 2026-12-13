@@ -1,16 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { CHOICE_QUESTIONS, type ChoiceQuestion, type SurveyRole } from "@/lib/surveyQuestions";
 
 type SurveyResponse = {
@@ -35,45 +25,69 @@ const POLL_INTERVAL_MS = 15000;
 
 function buildChartData(question: ChoiceQuestion, responses: SurveyResponse[]) {
   const relevant = responses.filter((r) => r.role === question.role);
-  return question.options.map((opt) => ({
+  const rows = question.options.map((opt) => ({
     code: opt.code,
-    label: opt.label.length > 16 ? opt.label.slice(0, 16) + "…" : opt.label,
-    fullLabel: opt.label,
+    label: opt.label,
     count: relevant.filter((r) => (r[question.id] as string[]).includes(opt.code)).length,
   }));
+  // 응답수 내림차순 — 가장 많이 선택된 항목이 가장 위로 와서 한눈에 "제일 큰
+  // 불편/장점"을 바로 읽을 수 있게 한다. 동률이면 보기 순서(A/B/C...) 유지.
+  return rows.sort((a, b) => b.count - a.count || a.code.localeCompare(b.code));
 }
 
-function QuestionChart({ question, responses, color }: { question: ChoiceQuestion; responses: SurveyResponse[]; color: string }) {
+// 전체 텍스트를 그대로 보여주는 가로 막대 — 라벨을 막대 위에 줄바꿈 허용으로
+// 두고, 막대 길이는 응답자 대비 비율(%)로 그린다(복수응답이라 합이 100%를
+// 넘을 수 있음 — 그래서 "전체 응답자 중 선택 비율"이라고 분명히 밝힌다).
+function QuestionChart({
+  question,
+  responses,
+  color,
+}: {
+  question: ChoiceQuestion;
+  responses: SurveyResponse[];
+  color: string;
+}) {
   const data = useMemo(() => buildChartData(question, responses), [question, responses]);
   const respondentCount = responses.filter((r) => r.role === question.role).length;
+  const maxCount = Math.max(1, ...data.map((d) => d.count));
 
   return (
-    <div className="space-y-2">
-      <p className="text-sm font-medium text-gray-700">{question.title}</p>
-      <p className="text-xs text-gray-400">응답자 {respondentCount}명 (복수 응답 가능)</p>
-      <div style={{ width: "100%", height: Math.max(120, data.length * 48) }}>
-        <ResponsiveContainer>
-          <BarChart data={data} layout="vertical" margin={{ left: 8, right: 24, top: 4, bottom: 4 }}>
-            <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e5e7eb" />
-            <XAxis type="number" allowDecimals={false} tick={{ fontSize: 12 }} stroke="#9ca3af" />
-            <YAxis
-              type="category"
-              dataKey="label"
-              width={140}
-              tick={{ fontSize: 11 }}
-              stroke="#9ca3af"
-            />
-            <Tooltip
-              formatter={(value) => [`${value}명`, "응답수"]}
-              labelFormatter={(_, payload) => payload?.[0]?.payload?.fullLabel ?? ""}
-            />
-            <Bar dataKey="count" radius={[0, 4, 4, 0]} isAnimationActive={false}>
-              {data.map((d) => (
-                <Cell key={d.code} fill={color} />
-              ))}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
+    <div className="space-y-3">
+      <div>
+        <p className="text-sm font-bold text-gray-800 leading-snug">{question.title}</p>
+        <p className="text-xs text-gray-400 mt-0.5">
+          응답자 {respondentCount}명 · 복수 응답 가능(비율은 응답자 대비 선택 비율)
+        </p>
+      </div>
+      <div className="space-y-2.5">
+        {data.map((d) => {
+          const pct = respondentCount > 0 ? Math.round((d.count / respondentCount) * 100) : 0;
+          const barPct = Math.max(2, (d.count / maxCount) * 100);
+          return (
+            <div key={d.code} className="space-y-1">
+              <div className="flex items-start gap-2 text-sm text-gray-800">
+                <span
+                  className="shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-full text-[11px] font-bold text-white mt-0.5"
+                  style={{ backgroundColor: color }}
+                >
+                  {d.code}
+                </span>
+                <span className="leading-snug">{d.label}</span>
+              </div>
+              <div className="flex items-center gap-2 pl-7">
+                <div className="flex-1 h-3 rounded-full bg-gray-100 overflow-hidden">
+                  <div
+                    className="h-full rounded-full"
+                    style={{ width: `${barPct}%`, backgroundColor: color }}
+                  />
+                </div>
+                <span className="shrink-0 text-xs font-bold text-gray-700 w-16 text-right">
+                  {d.count}명 ({pct}%)
+                </span>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

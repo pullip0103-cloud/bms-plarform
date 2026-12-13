@@ -8,6 +8,8 @@ import { TACTILE_BUTTON } from "@/lib/tactileButton";
 import PhotoLightbox from "@/app/components/PhotoLightbox";
 import ScreenBadge from "@/app/components/ScreenBadge";
 import { BranchStatusPanel } from "@/app/components/BranchStatusPanel";
+import { hasParticipatedInSurveyTest, SURVEY_TEST_URL } from "@/lib/surveyTestGate";
+import SurveyGateModal from "@/app/components/SurveyGateModal";
 
 export type RegionItem = {
   id: string;
@@ -88,6 +90,8 @@ export default function RegionBoard({
   const [submissionBusy, setSubmissionBusy] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  // [TEST ONLY] — lib/surveyTestGate.ts 참고, 실제 라운드 전환 시 삭제.
+  const [showSurveyGateModal, setShowSurveyGateModal] = useState(false);
   // 전체 지점/대리점 보기(기본) / 특정 한 곳만 보기. 목록은 가나다순(서버에서
   // 이미 name 기준으로 정렬되어 내려온다).
   const [selectedBranchId, setSelectedBranchId] = useState<string>("ALL");
@@ -206,6 +210,13 @@ export default function RegionBoard({
   // 마감: 소속 활성 지점 전원이 해당 프로세스를 마감해야만 켤 수 있다(서버에서도
   // 검증). 끄는(마감 해제) 것은 전원완료 여부와 무관하게 항상 가능.
   async function toggleLock(process: "submission" | "action") {
+    // [TEST ONLY] 조치결과 입력을 지역본부가 "마감"하려는 시도(마감 해제는
+    // 제외)에 한해 설문조사 참여를 선행 조건으로 건다 — 실제 라운드 전환 시
+    // 이 블록은 삭제할 것(lib/surveyTestGate.ts 참고).
+    if (process === "action" && !lock.actionRegionClosed && !hasParticipatedInSurveyTest()) {
+      setShowSurveyGateModal(true);
+      return;
+    }
     const setBusy = process === "submission" ? setSubmissionBusy : setActionBusy;
     setBusy(true);
     try {
@@ -329,6 +340,17 @@ export default function RegionBoard({
                   : `조치결과 입력 지역본부 마감 (${branches.length - incompleteAction.length}/${branches.length})`}
               </button>
             )}
+            {/* [TEST ONLY] — lib/surveyTestGate.ts 참고, 실제 라운드 전환 시 삭제 */}
+            {!lock.actionHqClosed && (
+              <a
+                href={SURVEY_TEST_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`${TACTILE_BUTTON} px-4 py-2.5 text-sm whitespace-nowrap bg-red-600 text-white`}
+              >
+                설문조사 참여하기
+              </a>
+            )}
           </div>
         )}
 
@@ -450,6 +472,9 @@ export default function RegionBoard({
           </table>
         </div>
       </main>
+      {showSurveyGateModal && (
+        <SurveyGateModal onClose={() => setShowSurveyGateModal(false)} />
+      )}
     </div>
   );
 }
