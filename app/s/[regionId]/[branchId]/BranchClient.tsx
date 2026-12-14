@@ -239,47 +239,83 @@ export default function BranchClient({
             마감 버튼 자체는 떠야 그 단계를 끝낼 수 있다(2026-10-27). */}
         {!ctx.isPastRound && (
           <div className="flex flex-wrap gap-2">
-            {ctx.submissionHqClosed ? (
-              <span className="inline-block text-sm px-4 py-2 rounded bg-gray-200 text-gray-500">
-                본사 제작물 전송 마감됨
-              </span>
-            ) : ctx.submissionRegionClosed ? (
-              <span className="inline-block text-sm px-4 py-2 rounded bg-gray-200 text-gray-500">
-                지역본부 제작물 전송 마감됨
-              </span>
+            {ctx.submissionHqClosed || ctx.submissionRegionClosed ? (
+              <>
+                <button
+                  disabled
+                  className={`${TACTILE_BUTTON} px-4 py-2.5 text-sm whitespace-nowrap bg-green-600 text-white disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed`}
+                >
+                  {ctx.submissionCompleted ? "제작물 전송 마감 완료" : "제작물 전송 마감"}
+                </button>
+                <button
+                  disabled
+                  className={`${TACTILE_BUTTON} px-4 py-2.5 text-sm whitespace-nowrap bg-white border text-gray-700 disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed`}
+                >
+                  {ctx.submissionHqClosed ? "본사 제작물 전송 마감" : "지역본부 제작물 전송 마감"}
+                </button>
+                <span className="self-center text-xs font-medium text-red-600">
+                  {ctx.submissionHqClosed
+                    ? "본사에서 마감하여 수정할 수 없습니다. 수정이 필요할 경우 본사에 문의하세요."
+                    : "지역본부에서 마감하여 수정할 수 없습니다. 수정이 필요할 경우 지역본부에 문의하세요."}
+                </span>
+              </>
             ) : (
-              <button
-                onClick={() => toggleLock("submission")}
-                disabled={submissionBusy}
-                className={`${TACTILE_BUTTON} px-4 py-2.5 text-sm whitespace-nowrap ${
-                  ctx.submissionCompleted ? "bg-white border text-gray-700" : "bg-green-600 text-white"
-                }`}
-              >
-                {ctx.submissionCompleted ? "제작물 전송 수정" : "제작물 전송 마감"}
-              </button>
+              <>
+                <button
+                  onClick={() => toggleLock("submission")}
+                  disabled={submissionBusy || ctx.submissionCompleted}
+                  className={`${TACTILE_BUTTON} px-4 py-2.5 text-sm whitespace-nowrap bg-green-600 text-white disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed`}
+                >
+                  {ctx.submissionCompleted ? "제작물 전송 마감 완료" : "제작물 전송 마감"}
+                </button>
+                <button
+                  onClick={() => toggleLock("submission")}
+                  disabled={submissionBusy || !ctx.submissionCompleted}
+                  className={`${TACTILE_BUTTON} px-4 py-2.5 text-sm whitespace-nowrap bg-white border text-gray-700 disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed`}
+                >
+                  제작물 전송 수정
+                </button>
+              </>
             )}
           </div>
         )}
         {!ctx.isPastRound && directiveStageStarted && (
           <div className="flex flex-wrap gap-2">
-            {ctx.actionHqClosed ? (
-              <span className="inline-block text-sm px-4 py-2 rounded bg-gray-200 text-gray-500">
-                본사 조치결과 입력 마감됨
-              </span>
-            ) : ctx.actionRegionClosed ? (
-              <span className="inline-block text-sm px-4 py-2 rounded bg-gray-200 text-gray-500">
-                지역본부 조치결과 입력 마감됨
-              </span>
+            {ctx.actionHqClosed || ctx.actionRegionClosed ? (
+              <>
+                <button
+                  disabled
+                  className={`${TACTILE_BUTTON} px-4 py-2.5 text-sm whitespace-nowrap bg-green-600 text-white disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed`}
+                >
+                  {ctx.actionCompleted ? "조치결과 입력 마감 완료" : "조치결과 입력 마감"}
+                </button>
+                <button
+                  disabled
+                  className={`${TACTILE_BUTTON} px-4 py-2.5 text-sm whitespace-nowrap bg-white border text-gray-700 disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed`}
+                >
+                  {ctx.actionHqClosed ? "본사 조치결과 입력 마감" : "지역본부 조치결과 입력 마감"}
+                </button>
+                <span className="self-center text-xs font-medium text-red-600">
+                  {ctx.actionHqClosed
+                    ? "본사에서 마감하여 수정할 수 없습니다. 수정이 필요할 경우 본사에 문의하세요."
+                    : "지역본부에서 마감하여 수정할 수 없습니다. 수정이 필요할 경우 지역본부에 문의하세요."}
+                </span>
+              </>
             ) : (
               <>
                 <button
                   onClick={() => toggleLock("action")}
-                  disabled={actionBusy}
-                  className={`${TACTILE_BUTTON} px-4 py-2.5 text-sm whitespace-nowrap ${
-                    ctx.actionCompleted ? "bg-white border text-gray-700" : "bg-green-600 text-white"
-                  }`}
+                  disabled={actionBusy || ctx.actionCompleted}
+                  className={`${TACTILE_BUTTON} px-4 py-2.5 text-sm whitespace-nowrap bg-green-600 text-white disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed`}
                 >
-                  {ctx.actionCompleted ? "조치결과 입력 수정" : "조치결과 입력 마감"}
+                  {ctx.actionCompleted ? "조치결과 입력 마감 완료" : "조치결과 입력 마감"}
+                </button>
+                <button
+                  onClick={() => toggleLock("action")}
+                  disabled={actionBusy || !ctx.actionCompleted}
+                  className={`${TACTILE_BUTTON} px-4 py-2.5 text-sm whitespace-nowrap bg-white border text-gray-700 disabled:opacity-40 disabled:shadow-none disabled:cursor-not-allowed`}
+                >
+                  조치결과 입력 수정
                 </button>
                 {/* [TEST ONLY] — lib/surveyTestGate.ts 참고, 실제 라운드 전환 시 삭제 */}
                 <a
