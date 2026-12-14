@@ -351,6 +351,11 @@ export default function RegionBoard({
                 설문조사 참여하기
               </a>
             )}
+            {!lock.actionHqClosed && !lock.actionRegionClosed && (
+              <span className="self-center text-xs font-medium text-red-600">
+                설문조사 참여 후 마감 가능합니다
+              </span>
+            )}
           </div>
         )}
 
