@@ -6,6 +6,10 @@ import { CHOICE_QUESTIONS, type ChoiceQuestion, type SurveyRole } from "@/lib/su
 type SurveyResponse = {
   id: string;
   role: SurveyRole;
+  regionId: string | null;
+  regionName: string | null;
+  branchId: string | null;
+  branchName: string | null;
   q2Pain: string[];
   q2PainOther: string | null;
   q3Pain: string[];
@@ -22,6 +26,13 @@ const REGION_COLOR = "#2563eb"; // blue-600
 const BRANCH_COLOR = "#16a34a"; // green-600
 
 const POLL_INTERVAL_MS = 15000;
+const FLAGGED_STORAGE_KEY = "bmsSurveyFlaggedQ6";
+
+// 응답에 소속 정보가 없으면(과거 익명 응답) "소속 정보 없음"으로 표시한다.
+function formatLocation(r: SurveyResponse): string {
+  if (!r.regionName) return "소속 정보 없음";
+  return r.branchName ? `${r.regionName} · ${r.branchName}` : r.regionName;
+}
 
 function buildChartData(question: ChoiceQuestion, responses: SurveyResponse[]) {
   const relevant = responses.filter((r) => r.role === question.role);
@@ -97,14 +108,16 @@ function OtherAnswersList({ question, responses }: { question: ChoiceQuestion; r
   const otherKey = (question.id + "Other") as keyof SurveyResponse;
   const answers = responses
     .filter((r) => r.role === question.role && r[otherKey])
-    .map((r) => r[otherKey] as string);
+    .map((r) => ({ text: r[otherKey] as string, location: formatLocation(r) }));
   if (answers.length === 0) return null;
   return (
     <div className="space-y-1">
       <p className="text-xs font-medium text-gray-500">기타 응답 ({answers.length}건)</p>
       <ul className="text-sm text-gray-700 space-y-1 list-disc list-inside">
         {answers.map((a, i) => (
-          <li key={i}>{a}</li>
+          <li key={i}>
+            <span className="text-gray-400">[{a.location}]</span> {a.text}
+          </li>
         ))}
       </ul>
     </div>
@@ -116,6 +129,30 @@ export default function SurveyResultsBoard({ token }: { token: string }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  // 나중에 인터뷰할 곳을 추려두기 위한 개인용 체크 표시 — 서버에 저장하지
+  // 않고 이 브라우저의 localStorage에만 남긴다(surveyTestGate.ts의 로컬
+  // 플래그 패턴과 동일). 체크된 응답 id는 새로고침/폴링에도 유지된다.
+  const [flagged, setFlagged] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(FLAGGED_STORAGE_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 마운트 시 localStorage에서 1회 복원
+      if (raw) setFlagged(new Set(JSON.parse(raw)));
+    } catch {
+      // 저장된 값이 깨져 있어도 빈 상태로 시작하면 그만이라 무시한다.
+    }
+  }, []);
+
+  function toggleFlag(id: string) {
+    setFlagged((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      window.localStorage.setItem(FLAGGED_STORAGE_KEY, JSON.stringify(Array.from(next)));
+      return next;
+    });
+  }
 
   async function load() {
     setRefreshing(true);
@@ -227,27 +264,47 @@ export default function SurveyResultsBoard({ token }: { token: string }) {
               <table className="w-full text-sm">
                 <thead className="bg-gray-50 sticky top-0">
                   <tr>
+                    <th className="text-center px-3 py-2 w-10">체크</th>
                     <th className="text-left px-3 py-2 w-24">소속</th>
+                    <th className="text-left px-3 py-2 w-40">세부 소속</th>
                     <th className="text-left px-3 py-2">의견</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {q6Answers.map((r) => (
-                    <tr key={r.id} className="border-t align-top">
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        <span
-                          className="inline-block text-xs font-medium px-2 py-1 rounded"
-                          style={{
-                            backgroundColor: r.role === "지역본부" ? "#dbeafe" : "#dcfce7",
-                            color: r.role === "지역본부" ? REGION_COLOR : BRANCH_COLOR,
-                          }}
+                  {q6Answers.map((r) => {
+                    const isFlagged = flagged.has(r.id);
+                    return (
+                      <tr key={r.id} className="border-t align-top">
+                        <td className="px-3 py-2 text-center">
+                          <input
+                            type="checkbox"
+                            checked={isFlagged}
+                            onChange={() => toggleFlag(r.id)}
+                            className="w-4 h-4"
+                          />
+                        </td>
+                        <td className="px-3 py-2 whitespace-nowrap">
+                          <span
+                            className="inline-block text-xs font-medium px-2 py-1 rounded"
+                            style={{
+                              backgroundColor: r.role === "지역본부" ? "#dbeafe" : "#dcfce7",
+                              color: r.role === "지역본부" ? REGION_COLOR : BRANCH_COLOR,
+                            }}
+                          >
+                            {r.role}
+                          </span>
+                        </td>
+                        <td
+                          className={`px-3 py-2 ${isFlagged ? "font-bold text-red-600" : "text-gray-500"}`}
                         >
-                          {r.role}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2">{r.q6Improvement}</td>
-                    </tr>
-                  ))}
+                          {formatLocation(r)}
+                        </td>
+                        <td className={`px-3 py-2 ${isFlagged ? "font-bold text-red-600" : ""}`}>
+                          {r.q6Improvement}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             )}

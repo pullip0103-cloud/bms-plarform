@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { TACTILE_BUTTON } from "@/lib/tactileButton";
 import ScreenBadge from "@/app/components/ScreenBadge";
@@ -19,13 +19,57 @@ type OtherState = Record<ChoiceQuestion["id"], string>;
 const EMPTY_CHOICES: ChoiceState = { q2Pain: [], q3Pain: [], q4Pros: [], q5Pros: [] };
 const EMPTY_OTHERS: OtherState = { q2Pain: "", q3Pain: "", q4Pros: "", q5Pros: "" };
 
-export default function SurveyForm() {
-  const [role, setRole] = useState<SurveyRole | null>(null);
+type Region = { id: string; name: string };
+type Branch = { id: string; name: string; branchType: string };
+
+export default function SurveyForm({
+  initialRegionId,
+  initialRegionName,
+  initialBranchId,
+  initialBranchName,
+}: {
+  initialRegionId: string | null;
+  initialRegionName: string | null;
+  initialBranchId: string | null;
+  initialBranchName: string | null;
+}) {
+  // 링크로 넘어온 소속 정보가 있으면 역할도 그에 맞춰 자동 선택한다 —
+  // branchId가 있으면 지점/대리점, regionId만 있으면 지역본부. 둘 다
+  // 없으면(설문 링크를 쿼리 없이 직접 연 경우) null로 두고 아래 드롭다운에서
+  // 수동으로 고르게 한다.
+  const [role, setRole] = useState<SurveyRole | null>(
+    initialBranchId ? "지점/대리점" : initialRegionId ? "지역본부" : null
+  );
+  const [regions, setRegions] = useState<Region[]>([]);
+  const [regionId, setRegionId] = useState<string>(initialRegionId ?? "");
+  const [regionName, setRegionName] = useState<string>(initialRegionName ?? "");
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [branchId, setBranchId] = useState<string>(initialBranchId ?? "");
+  const [branchName, setBranchName] = useState<string>(initialBranchName ?? "");
   const [choices, setChoices] = useState<ChoiceState>(EMPTY_CHOICES);
   const [others, setOthers] = useState<OtherState>(EMPTY_OTHERS);
   const [q6, setQ6] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/hq/regions")
+      .then((res) => res.json())
+      .then((data) => setRegions(data.regions ?? []))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!regionId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 지역본부 선택 해제 시 지점 목록 초기화
+      setBranches([]);
+      return;
+    }
+    fetch(`/api/branch/regions/${regionId}/branches`)
+      .then((res) => res.json())
+      .then((data) => setBranches(data.branches ?? []))
+      .catch(() => {});
+  }, [regionId]);
 
   function toggleOption(questionId: ChoiceQuestion["id"], code: string) {
     setChoices((prev) => {
@@ -39,6 +83,14 @@ export default function SurveyForm() {
 
   async function submit() {
     if (!role) return;
+    if (!regionId) {
+      alert("소속 지역본부를 선택해주세요.");
+      return;
+    }
+    if (role === "지점/대리점" && !branchId) {
+      alert("소속 지점/대리점을 선택해주세요.");
+      return;
+    }
     setBusy(true);
     try {
       const res = await fetch("/api/survey", {
@@ -46,6 +98,10 @@ export default function SurveyForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           role,
+          regionId,
+          regionName,
+          branchId: role === "지점/대리점" ? branchId : null,
+          branchName: role === "지점/대리점" ? branchName : null,
           q2Pain: choices.q2Pain,
           q2PainOther: others.q2Pain,
           q3Pain: choices.q3Pain,
@@ -142,6 +198,47 @@ export default function SurveyForm() {
             >
               나. 지점/대리점 직원
             </button>
+          </div>
+
+          <div className={`grid gap-2 ${role === "지점/대리점" ? "grid-cols-2" : "grid-cols-1"}`}>
+            <select
+              value={regionId}
+              onChange={(e) => {
+                const selected = regions.find((r) => r.id === e.target.value);
+                setRegionId(e.target.value);
+                setRegionName(selected?.name ?? "");
+                setBranchId("");
+                setBranchName("");
+              }}
+              disabled={role === null}
+              className="w-full border rounded-lg py-2.5 px-3 text-base disabled:bg-gray-50 disabled:text-gray-400"
+            >
+              <option value="">소속 지역본부 선택</option>
+              {regions.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+            {role === "지점/대리점" && (
+              <select
+                value={branchId}
+                onChange={(e) => {
+                  const selected = branches.find((b) => b.id === e.target.value);
+                  setBranchId(e.target.value);
+                  setBranchName(selected?.name ?? "");
+                }}
+                disabled={!regionId}
+                className="w-full border rounded-lg py-2.5 px-3 text-base disabled:bg-gray-50 disabled:text-gray-400"
+              >
+                <option value="">소속 지점/대리점 선택</option>
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name} ({b.branchType})
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
         </section>
 

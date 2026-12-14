@@ -11,7 +11,7 @@ import { TACTILE_BUTTON } from "@/lib/tactileButton";
 import ScreenBadge from "@/app/components/ScreenBadge";
 import CameraCapture, { releaseCameraStream } from "@/app/components/CameraCapture";
 import { isKakaoInAppBrowser } from "@/lib/inAppBrowser";
-import { hasParticipatedInSurveyTest, SURVEY_TEST_URL } from "@/lib/surveyTestGate";
+import { hasParticipatedInSurveyTest, buildSurveyTestLink } from "@/lib/surveyTestGate";
 import SurveyGateModal from "@/app/components/SurveyGateModal";
 
 type Item = {
@@ -103,6 +103,13 @@ export default function BranchClient({
   // 문구를 고를 때만 따로 쓴다.
   const directiveStageStarted = items.some((i) => i.directiveCode !== null);
   const hasActionItem = items.some((i) => i.directiveCode?.requiresAction);
+  // [TEST ONLY] — lib/surveyTestGate.ts 참고, 실제 라운드 전환 시 삭제.
+  const surveyUrl = buildSurveyTestLink({
+    regionId,
+    regionName: ctx.regionName,
+    branchId,
+    branchName: ctx.branchName,
+  });
 
   async function patchItem(itemId: string, body: Record<string, unknown>) {
     const res = await fetch(`/api/branch/${branchId}/items/${itemId}`, {
@@ -276,7 +283,7 @@ export default function BranchClient({
                 </button>
                 {/* [TEST ONLY] — lib/surveyTestGate.ts 참고, 실제 라운드 전환 시 삭제 */}
                 <a
-                  href={SURVEY_TEST_URL}
+                  href={surveyUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={`${TACTILE_BUTTON} px-4 py-2.5 text-sm whitespace-nowrap bg-red-600 text-white`}
@@ -293,7 +300,7 @@ export default function BranchClient({
       </header>
 
       {showSurveyGateModal && (
-        <SurveyGateModal onClose={() => setShowSurveyGateModal(false)} />
+        <SurveyGateModal surveyUrl={surveyUrl} onClose={() => setShowSurveyGateModal(false)} />
       )}
 
       <main className="px-4 md:px-6 py-4">

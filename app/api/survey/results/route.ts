@@ -16,6 +16,10 @@ export async function GET(req: NextRequest) {
     return {
       id: d.id,
       role: data.role,
+      regionId: data.regionId ?? null,
+      regionName: data.regionName ?? null,
+      branchId: data.branchId ?? null,
+      branchName: data.branchName ?? null,
       q2Pain: data.q2Pain ?? [],
       q2PainOther: data.q2PainOther ?? null,
       q3Pain: data.q3Pain ?? [],

@@ -17,7 +17,7 @@ export type ChoiceQuestion = {
 };
 
 export const INTRO_TEXT =
-  "본 설문조사는 매년 2월, 7월에 진행하는 Post-BMS 평가 대비 전국 제작물 전수조사 프로세스와 관련하여, 기존의 불편한 프로세스를 개선하기 위함입니다. 설문조사를 통한 현장의 의견을 솔직히 답변해주시기를 부탁 드립니다. (설문 참여시 지역본부/지점/대리점은 익명으로 관리되며 담당자도 확인 할 수 없습니다)";
+  "본 설문조사는 매년 2월, 7월에 진행하는 Post-BMS 평가 대비 전국 제작물 전수조사 프로세스와 관련하여, 기존의 불편한 프로세스를 개선하기 위함입니다. 설문조사를 통한 현장의 의견을 솔직히 답변해주시기를 부탁 드립니다. (설문 참여시 소속(지역본부/지점·대리점)만 식별되며, 응답 내용은 프로젝트 담당자만 확인합니다)";
 
 export const CHOICE_QUESTIONS: ChoiceQuestion[] = [
   {
@@ -74,6 +74,10 @@ export const Q6_TITLE =
 
 export type SurveyResponseInput = {
   role: SurveyRole;
+  regionId: string;
+  regionName: string;
+  branchId?: string | null;
+  branchName?: string | null;
   q2Pain?: string[];
   q2PainOther?: string | null;
   q3Pain?: string[];

@@ -8,7 +8,7 @@ import { TACTILE_BUTTON } from "@/lib/tactileButton";
 import PhotoLightbox from "@/app/components/PhotoLightbox";
 import ScreenBadge from "@/app/components/ScreenBadge";
 import { BranchStatusPanel } from "@/app/components/BranchStatusPanel";
-import { hasParticipatedInSurveyTest, SURVEY_TEST_URL } from "@/lib/surveyTestGate";
+import { hasParticipatedInSurveyTest, buildSurveyTestLink } from "@/lib/surveyTestGate";
 import SurveyGateModal from "@/app/components/SurveyGateModal";
 
 export type RegionItem = {
@@ -115,6 +115,8 @@ export default function RegionBoard({
   // 단계에서도 새 제작물이 등록될 수 있기 때문(지점/대리점용과 같은
   // 원칙, 2026-10-27).
   const directiveStageStarted = lock.directivePublished;
+  // [TEST ONLY] — lib/surveyTestGate.ts 참고, 실제 라운드 전환 시 삭제.
+  const surveyUrl = buildSurveyTestLink({ regionId, regionName });
 
   // 거점 배지 괄호에 쓰는 건수: 제작물(items) 개수와 그중 조치결과가
   // 완료된(deriveItemState === "ACTION_DONE") 개수를 거점별로 집계한다.
@@ -343,7 +345,7 @@ export default function RegionBoard({
             {/* [TEST ONLY] — lib/surveyTestGate.ts 참고, 실제 라운드 전환 시 삭제 */}
             {!lock.actionHqClosed && (
               <a
-                href={SURVEY_TEST_URL}
+                href={surveyUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={`${TACTILE_BUTTON} px-4 py-2.5 text-sm whitespace-nowrap bg-red-600 text-white`}
@@ -478,7 +480,7 @@ export default function RegionBoard({
         </div>
       </main>
       {showSurveyGateModal && (
-        <SurveyGateModal onClose={() => setShowSurveyGateModal(false)} />
+        <SurveyGateModal surveyUrl={surveyUrl} onClose={() => setShowSurveyGateModal(false)} />
       )}
     </div>
   );
