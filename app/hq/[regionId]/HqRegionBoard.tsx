@@ -58,6 +58,19 @@ type BranchTypeFilter = "ALL" | "지점" | "대리점";
 // (/r)과 동일한 패턴(2026-12-15).
 type DirectiveCategoryFilter = "ALL" | "KEEP" | "ACTION";
 
+// 표 정렬 — 지점 전체를 먼저, 대리점 전체를 그다음에 두고, 각 구간 안에서는
+// 거점명 가나다순(영어 이름은 맨 앞)으로 — 지역본부용(/r)과 동일한 기준으로
+// 맞춘다(2026-12-15, 본사용만 거점명 알파벳순으로 지점/대리점이 섞여 보이던
+// 것을 수정).
+const BRANCH_TYPE_ORDER: Record<string, number> = { 지점: 0, 대리점: 1 };
+
+function compareBranchDisplayName(a: string, b: string) {
+  const aEnglish = /^[A-Za-z]/.test(a);
+  const bEnglish = /^[A-Za-z]/.test(b);
+  if (aEnglish !== bEnglish) return aEnglish ? -1 : 1;
+  return aEnglish ? a.localeCompare(b) : a.localeCompare(b, "ko");
+}
+
 export default function HqRegionBoard({
   regionId,
   regionName,
@@ -135,7 +148,12 @@ export default function HqRegionBoard({
           : i.directiveCode?.requiresAction === false
     )
     .slice()
-    .sort((a, b) => (a.branch?.name ?? "").localeCompare(b.branch?.name ?? "", "ko"));
+    .sort((a, b) => {
+      const ai = BRANCH_TYPE_ORDER[a.branch?.branchType ?? ""] ?? 2;
+      const bi = BRANCH_TYPE_ORDER[b.branch?.branchType ?? ""] ?? 2;
+      if (ai !== bi) return ai - bi;
+      return compareBranchDisplayName(a.branch?.name ?? "", b.branch?.name ?? "");
+    });
 
   // "새로고침": location.reload() 대신 데이터만 다시 받아온다 — 선택된
   // 지점(selectedBranchId)/유형 필터(branchTypeFilter)가 리셋되지 않도록.
