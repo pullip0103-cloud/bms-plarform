@@ -191,17 +191,17 @@ export default function BranchClient({
       )}
       <header className="bg-white border-b px-4 md:px-6 py-4 sticky top-0 z-10 space-y-3">
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <Link href={`/s/${regionId}`} className="text-base text-blue-600 font-medium">
+          <div className="min-w-0 flex-1">
+            <Link href={`/s/${regionId}`} className="block truncate text-base text-blue-600 font-medium">
               ← 다른 지점/대리점 선택
             </Link>
-            <p className="text-base text-gray-500 mt-1">
+            <p className="truncate text-base text-gray-500 mt-1">
               {ctx.regionName} · {ctx.branchType}
             </p>
-            <h1 className="text-2xl font-bold">{ctx.branchName}</h1>
-            <p className="text-base text-gray-500">{ctx.roundName} 전수조사</p>
+            <h1 className="truncate text-2xl font-bold">{ctx.branchName}</h1>
+            <p className="truncate text-base text-gray-500">{ctx.roundName} 전수조사</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <select
               value={ctx.roundId}
               onChange={(e) => {
