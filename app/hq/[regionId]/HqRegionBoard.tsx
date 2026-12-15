@@ -326,54 +326,6 @@ export default function HqRegionBoard({
           >
             {lock.actionHqClosed ? "조치결과 마감 해제" : "조치결과 마감"}
           </button>
-
-          <div className="flex items-center gap-2 ml-auto">
-            <div className="flex rounded-lg border overflow-hidden text-sm font-medium">
-              {(["ALL", "지점", "대리점"] as BranchTypeFilter[]).map((f) => (
-                <button
-                  key={f}
-                  onClick={() => {
-                    setBranchTypeFilter(f);
-                    setSelectedBranchId("ALL");
-                  }}
-                  className={`px-3 py-1.5 ${branchTypeFilter === f ? "bg-gray-900 text-white" : "bg-white text-gray-600"}`}
-                >
-                  {f === "ALL" ? "전체" : f}
-                </button>
-              ))}
-            </div>
-            <select
-              value={selectedBranchId}
-              onChange={(e) => setSelectedBranchId(e.target.value)}
-              className="text-sm border rounded px-2 py-1.5"
-            >
-              <option value="ALL">
-                {branchTypeFilter === "ALL" ? "전체 지점/대리점" : `전체 ${branchTypeFilter}`}
-              </option>
-              {branchesForFilter.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name} ({b.branchType})
-                </option>
-              ))}
-            </select>
-            <div className="flex rounded-lg border overflow-hidden text-sm font-medium">
-              {([
-                { key: "ALL", label: "전체" },
-                { key: "KEEP", label: "유지(①~③)" },
-                { key: "ACTION", label: "철거·판단불가·교체(④~⑦)" },
-              ] as { key: DirectiveCategoryFilter; label: string }[]).map((f) => (
-                <button
-                  key={f.key}
-                  onClick={() => setDirectiveCategoryFilter(f.key)}
-                  className={`px-3 py-1.5 whitespace-nowrap ${
-                    directiveCategoryFilter === f.key ? "bg-gray-900 text-white" : "bg-white text-gray-600"
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
 
         {!lock.directivePublished && (
@@ -415,6 +367,56 @@ export default function HqRegionBoard({
             }}
           />
         )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex rounded-lg border overflow-hidden text-sm font-medium">
+            {(["ALL", "지점", "대리점"] as BranchTypeFilter[]).map((f) => (
+              <button
+                key={f}
+                onClick={() => {
+                  setBranchTypeFilter(f);
+                  setSelectedBranchId("ALL");
+                }}
+                className={`px-3 py-1.5 ${branchTypeFilter === f ? "bg-gray-900 text-white" : "bg-white text-gray-600"}`}
+              >
+                {f === "ALL" ? "전체" : f}
+              </button>
+            ))}
+          </div>
+          <select
+            value={selectedBranchId}
+            onChange={(e) => setSelectedBranchId(e.target.value)}
+            className="text-sm border rounded px-2 py-1.5"
+          >
+            <option value="ALL">
+              {branchTypeFilter === "ALL" ? "전체 지점/대리점" : `전체 ${branchTypeFilter}`}
+            </option>
+            {branchesForFilter.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name} ({b.branchType})
+              </option>
+            ))}
+          </select>
+          {directiveStageStarted && (
+            <div className="flex rounded-lg border overflow-hidden text-sm font-medium">
+              {([
+                { key: "ALL", label: "전체" },
+                { key: "KEEP", label: "유지(①~③)" },
+                { key: "ACTION", label: "철거·판단불가·교체(④~⑦)" },
+              ] as { key: DirectiveCategoryFilter; label: string }[]).map((f) => (
+                <button
+                  key={f.key}
+                  onClick={() => setDirectiveCategoryFilter(f.key)}
+                  className={`px-3 py-1.5 whitespace-nowrap ${
+                    directiveCategoryFilter === f.key ? "bg-gray-900 text-white" : "bg-white text-gray-600"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </header>
 
       <main className="px-6 py-4 pb-10">
