@@ -133,6 +133,8 @@ export default function SurveyResultsBoard({ token }: { token: string }) {
   // 않고 이 브라우저의 localStorage에만 남긴다(surveyTestGate.ts의 로컬
   // 플래그 패턴과 동일). 체크된 응답 id는 새로고침/폴링에도 유지된다.
   const [flagged, setFlagged] = useState<Set<string>>(new Set());
+  // 체크해둔 의견만 걸러서 보기 — 나중에 인터뷰 대상을 다시 훑어볼 때 씀.
+  const [showFlaggedOnly, setShowFlaggedOnly] = useState(false);
 
   useEffect(() => {
     try {
@@ -181,9 +183,10 @@ export default function SurveyResultsBoard({ token }: { token: string }) {
   const regionQuestions = CHOICE_QUESTIONS.filter((q) => q.role === "지역본부");
   const branchQuestions = CHOICE_QUESTIONS.filter((q) => q.role === "지점/대리점");
 
-  const q6Answers = responses
+  const q6AnswersAll = responses
     .filter((r) => r.q6Improvement)
     .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+  const q6Answers = showFlaggedOnly ? q6AnswersAll.filter((r) => flagged.has(r.id)) : q6AnswersAll;
 
   if (loading) {
     return <div className="min-h-screen bg-gray-50 flex items-center justify-center text-gray-400">불러오는 중...</div>;
@@ -256,10 +259,26 @@ export default function SurveyResultsBoard({ token }: { token: string }) {
         </div>
 
         <section className="bg-white border rounded-lg p-4 space-y-3">
-          <h2 className="font-bold">공통 개선의견 ({q6Answers.length}건)</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="font-bold">
+              공통 개선의견 ({q6Answers.length}건{showFlaggedOnly ? ` / 전체 ${q6AnswersAll.length}건` : ""})
+            </h2>
+            <button
+              onClick={() => setShowFlaggedOnly((v) => !v)}
+              className={`text-xs font-medium px-3 py-1.5 rounded border ${
+                showFlaggedOnly
+                  ? "bg-red-600 text-white border-red-600"
+                  : "bg-white text-gray-600 border-gray-300"
+              }`}
+            >
+              체크한 항목만 보기
+            </button>
+          </div>
           <div className="max-h-[32rem] overflow-y-auto border rounded">
             {q6Answers.length === 0 ? (
-              <p className="text-sm text-gray-400 p-4">아직 의견이 없습니다.</p>
+              <p className="text-sm text-gray-400 p-4">
+                {showFlaggedOnly ? "체크된 의견이 없습니다." : "아직 의견이 없습니다."}
+              </p>
             ) : (
               <table className="w-full text-sm">
                 <thead className="bg-gray-50 sticky top-0">

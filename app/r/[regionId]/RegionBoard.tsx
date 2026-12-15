@@ -48,6 +48,12 @@ export type RoundOption = {
 type BranchTypeFilter = "ALL" | "지점" | "대리점";
 const BRANCH_TYPE_ORDER: Record<string, number> = { 지점: 0, 대리점: 1 };
 
+// 처리 지침 7개 중 1~3번(유지류, requiresAction=false)과 4~7번(철거/이동비치/
+// 판단불가/교체, requiresAction=true) 두 분류로 나눠 보는 필터. 코드 테이블
+// 자체를 바꾸지 않고 각 항목에 이미 내려오는 directiveCode.requiresAction만
+// 써서 거른다(2026-12-15).
+type DirectiveCategoryFilter = "ALL" | "KEEP" | "ACTION";
+
 // 거점명 정렬: 영어로 시작하는 이름을 맨 앞에(그 안에서는 알파벳순), 그
 // 뒤에 한글 이름을 가나다순으로 둔다. 상단 현황 패널과 하단 표가 서로 다른
 // 기준으로 정렬돼 순서가 어긋나던 것을 통일하기 위한 공통 비교 함수
@@ -98,6 +104,9 @@ export default function RegionBoard({
   // 전체/지점/대리점 구분 필터. "전체"를 선택하면 지점 전체가 먼저, 대리점
   // 전체가 그다음 이어서 나온다.
   const [branchTypeFilter, setBranchTypeFilter] = useState<BranchTypeFilter>("ALL");
+  // 처리 지침 분류 필터(유지 1~3 / 철거·판단불가·교체 4~7). 지침이 배포되기
+  // 전에는 의미가 없으므로 directiveStageStarted일 때만 UI를 노출한다.
+  const [directiveCategoryFilter, setDirectiveCategoryFilter] = useState<DirectiveCategoryFilter>("ALL");
 
   const incompleteSubmission = branches.filter((b) => !b.submissionCompleted);
   const incompleteAction = branches.filter((b) => !b.actionCompleted);
@@ -150,19 +159,27 @@ export default function RegionBoard({
   const byBranch = selectedBranchId === "ALL"
     ? byBranchType
     : byBranchType.filter((i) => i.branchId === selectedBranchId);
+  const byDirectiveCategory =
+    directiveCategoryFilter === "ALL"
+      ? byBranch
+      : byBranch.filter((i) =>
+          directiveCategoryFilter === "ACTION"
+            ? i.directiveCode?.requiresAction === true
+            : i.directiveCode?.requiresAction === false
+        );
 
   const visible = useMemo(() => {
     const branch = (branchId: string) => branches.find((b) => b.id === branchId);
     const branchName = (branchId: string) => branch(branchId)?.name ?? "";
     const branchTypeOrder = (branchId: string) =>
       BRANCH_TYPE_ORDER[branch(branchId)?.branchType ?? ""] ?? 2;
-    return [...byBranch].sort((a, b) => {
+    return [...byDirectiveCategory].sort((a, b) => {
       const ai = branchTypeOrder(a.branchId);
       const bi = branchTypeOrder(b.branchId);
       if (ai !== bi) return ai - bi;
       return compareBranchDisplayName(branchName(a.branchId), branchName(b.branchId));
     });
-  }, [byBranch, branches]);
+  }, [byDirectiveCategory, branches]);
 
   // "새로고침": location.reload() 대신 데이터만 다시 받아온다 — 선택된
   // 지점(selectedBranchId)/유형 필터(branchTypeFilter)가 리셋되지 않도록.
@@ -424,6 +441,25 @@ export default function RegionBoard({
               </option>
             ))}
           </select>
+          {directiveStageStarted && (
+            <div className="flex rounded-lg border overflow-hidden text-sm font-medium">
+              {([
+                { key: "ALL", label: "전체" },
+                { key: "KEEP", label: "유지(①~③)" },
+                { key: "ACTION", label: "철거·판단불가·교체(④~⑦)" },
+              ] as { key: DirectiveCategoryFilter; label: string }[]).map((f) => (
+                <button
+                  key={f.key}
+                  onClick={() => setDirectiveCategoryFilter(f.key)}
+                  className={`px-3 py-1.5 whitespace-nowrap ${
+                    directiveCategoryFilter === f.key ? "bg-gray-900 text-white" : "bg-white text-gray-600"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </header>
 

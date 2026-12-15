@@ -53,6 +53,11 @@ export type RoundOption = {
 
 type BranchTypeFilter = "ALL" | "지점" | "대리점";
 
+// 처리 지침 7개 중 1~3번(유지류, requiresAction=false)과 4~7번(철거/이동비치/
+// 판단불가/교체, requiresAction=true) 두 분류로 나눠 보는 필터 — 지역본부용
+// (/r)과 동일한 패턴(2026-12-15).
+type DirectiveCategoryFilter = "ALL" | "KEEP" | "ACTION";
+
 export default function HqRegionBoard({
   regionId,
   regionName,
@@ -86,6 +91,8 @@ export default function HqRegionBoard({
   const [branchTypeFilter, setBranchTypeFilter] = useState<BranchTypeFilter>("ALL");
   // 전체 지점/대리점 보기(기본) / 특정 한 곳만 보기 — 지역본부용과 동일한 패턴.
   const [selectedBranchId, setSelectedBranchId] = useState<string>("ALL");
+  // 처리 지침 분류 필터(유지 1~3 / 철거·판단불가·교체 4~7).
+  const [directiveCategoryFilter, setDirectiveCategoryFilter] = useState<DirectiveCategoryFilter>("ALL");
 
   // 본사가 조치 지침을 "배포"하면 그때부터 조치결과 현황 패널을 추가로
   // 보여준다 — 지역본부용(/r)과 동일한 기준(directivePublished, 2026-12-11).
@@ -120,6 +127,13 @@ export default function HqRegionBoard({
     branchTypeFilter === "ALL" ? items : items.filter((i) => i.branch?.branchType === branchTypeFilter)
   )
     .filter((i) => selectedBranchId === "ALL" || i.branchId === selectedBranchId)
+    .filter((i) =>
+      directiveCategoryFilter === "ALL"
+        ? true
+        : directiveCategoryFilter === "ACTION"
+          ? i.directiveCode?.requiresAction === true
+          : i.directiveCode?.requiresAction === false
+    )
     .slice()
     .sort((a, b) => (a.branch?.name ?? "").localeCompare(b.branch?.name ?? "", "ko"));
 
@@ -342,6 +356,23 @@ export default function HqRegionBoard({
                 </option>
               ))}
             </select>
+            <div className="flex rounded-lg border overflow-hidden text-sm font-medium">
+              {([
+                { key: "ALL", label: "전체" },
+                { key: "KEEP", label: "유지(①~③)" },
+                { key: "ACTION", label: "철거·판단불가·교체(④~⑦)" },
+              ] as { key: DirectiveCategoryFilter; label: string }[]).map((f) => (
+                <button
+                  key={f.key}
+                  onClick={() => setDirectiveCategoryFilter(f.key)}
+                  className={`px-3 py-1.5 whitespace-nowrap ${
+                    directiveCategoryFilter === f.key ? "bg-gray-900 text-white" : "bg-white text-gray-600"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
