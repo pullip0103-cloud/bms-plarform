@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import AdmZip from "adm-zip";
 import { adminDb } from "@/lib/firebase/admin";
 import { getRegionLockStatus } from "@/lib/regionLock";
@@ -23,7 +23,13 @@ import { htmlToPdfBuffer, closeSharedBrowser } from "@/lib/reportPdfRender";
 // 전체 지역본부가 "조치결과 입력" 프로세스까지 본사 마감(actionHqClosed=true)
 // 완료했을 때만 생성 가능 — 버튼이 비활성 상태에서 혹시 직접 호출되어도
 // 막는다.
-export async function GET() {
+export async function GET(req: NextRequest) {
+  // 디버그: ?only=남부지역본부 로 1개 지역본부만 생성(실제 Render 환경에서
+  // Chromium 실행/타임아웃 여부를 작은 범위로 먼저 확인하기 위함, 2026-12-16).
+  // ?hqOnly=1로 종합본만 건너뛰고 테스트할 수도 있다.
+  const onlyRegionName = req.nextUrl.searchParams.get("only");
+  const skipHq = req.nextUrl.searchParams.get("skipHq") === "1";
+
   const roundSnap = await adminDb.collection("rounds").where("status", "==", "진행중").limit(1).get();
   if (roundSnap.empty) {
     return NextResponse.json({ error: "NO_ACTIVE_ROUND" }, { status: 409 });
@@ -43,23 +49,30 @@ export async function GET() {
   }
 
   const { round, items } = await fetchRoundData(roundId);
-  const regionGroups = groupItemsByRegion(items);
+  let regionGroups = groupItemsByRegion(items);
+  if (onlyRegionName) {
+    regionGroups = regionGroups.filter((g) => g.name === onlyRegionName);
+  }
 
   const zip = new AdmZip();
   try {
     for (const g of regionGroups) {
+      const t0 = Date.now();
       const html = buildRegionHtml(round, g.name, g.id, g.items);
       const pdfBytes = await htmlToPdfBuffer(html);
       const withBookmarks = await injectRegionBookmarksToBuffer(pdfBytes, [g], { topLevelIsRegion: false });
       zip.addFile(regionReportFileName(g.name), withBookmarks);
-      console.log("리포트 생성:", g.name);
+      console.log("리포트 생성:", g.name, `${Date.now() - t0}ms`);
     }
 
-    const hqHtml = buildHqHtml(round, regionGroups);
-    const hqPdfBytes = await htmlToPdfBuffer(hqHtml);
-    const hqWithBookmarks = await injectRegionBookmarksToBuffer(hqPdfBytes, regionGroups);
-    zip.addFile(combinedReportFileName(), hqWithBookmarks);
-    console.log("리포트 생성: 종합");
+    if (!skipHq) {
+      const t0 = Date.now();
+      const hqHtml = buildHqHtml(round, regionGroups);
+      const hqPdfBytes = await htmlToPdfBuffer(hqHtml);
+      const hqWithBookmarks = await injectRegionBookmarksToBuffer(hqPdfBytes, regionGroups);
+      zip.addFile(combinedReportFileName(), hqWithBookmarks);
+      console.log("리포트 생성: 종합", `${Date.now() - t0}ms`);
+    }
   } finally {
     await closeSharedBrowser();
   }
