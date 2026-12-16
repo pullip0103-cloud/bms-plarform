@@ -48,6 +48,26 @@ let job: JobState = {
   zipBuffer: null,
 };
 
+// os.freemem()/totalmem()는 컨테이너 안에서도 호스트 전체 메모리를 보여줘
+// 실제 컨테이너(cgroup) 한도와 다를 수 있다 — Chromium을 포함한 컨테이너
+// 전체 사용량을 보려면 cgroup 파일을 직접 읽어야 한다(v2 우선, 실패 시 v1).
+function readCgroupMemory(): { usedMB: number; limitMB: number } | null {
+  try {
+    const used = parseInt(fs.readFileSync("/sys/fs/cgroup/memory.current", "utf8").trim(), 10);
+    const limitRaw = fs.readFileSync("/sys/fs/cgroup/memory.max", "utf8").trim();
+    const limit = limitRaw === "max" ? NaN : parseInt(limitRaw, 10);
+    return { usedMB: Math.round(used / 1024 / 1024), limitMB: Number.isFinite(limit) ? Math.round(limit / 1024 / 1024) : -1 };
+  } catch {
+    try {
+      const used = parseInt(fs.readFileSync("/sys/fs/cgroup/memory/memory.usage_in_bytes", "utf8").trim(), 10);
+      const limit = parseInt(fs.readFileSync("/sys/fs/cgroup/memory/memory.limit_in_bytes", "utf8").trim(), 10);
+      return { usedMB: Math.round(used / 1024 / 1024), limitMB: Math.round(limit / 1024 / 1024) };
+    } catch {
+      return null;
+    }
+  }
+}
+
 export function getJobStatus() {
   const mem = process.memoryUsage();
   return {
@@ -57,8 +77,13 @@ export function getJobStatus() {
     currentLabel: job.currentLabel,
     error: job.error,
     // 진단용(임시) — Render 무료플랜 OOM 원인을 실측으로 좁히기 위해 매
-    // 폴링 응답에 현재 프로세스 RSS/heap을 MB 단위로 실어 보낸다.
-    memMB: { rss: Math.round(mem.rss / 1024 / 1024), heapUsed: Math.round(mem.heapUsed / 1024 / 1024) },
+    // 폴링 응답에 Node 프로세스 RSS/heap + 컨테이너 전체(cgroup) 사용량을
+    // 같이 실어 보낸다. cgroup 쪽엔 Chromium 몫도 포함된다.
+    memMB: {
+      rss: Math.round(mem.rss / 1024 / 1024),
+      heapUsed: Math.round(mem.heapUsed / 1024 / 1024),
+      cgroup: readCgroupMemory(),
+    },
   };
 }
 
