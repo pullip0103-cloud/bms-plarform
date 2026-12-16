@@ -18,10 +18,13 @@
     "edit:syncserver": "node scripts/editStateServer.mjs"
   },
   "dependencies": {
+    "@sparticuz/chromium": "^158.0.1",
+    "adm-zip": "^0.6.1",
     "browser-image-compression": "^2.0.2",
     "cloudinary": "^2.11.0",
     "firebase-admin": "^14.5.0",
     "next": "16.4.1",
+    "puppeteer-core": "^26.2.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "recharts": "^3.11.3"
@@ -31,7 +34,6 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "adm-zip": "^0.6.1",
     "dotenv-cli": "^11.0.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.1",

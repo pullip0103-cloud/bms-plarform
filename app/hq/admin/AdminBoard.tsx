@@ -447,6 +447,7 @@ export default function AdminBoard({
 
 function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[] }) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [isGeneratingReport, setIsGeneratingReport] = useState(false);
 
   function toggle(id: string) {
     setExpanded((prev) => {
@@ -461,6 +462,34 @@ function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[
   // 조치코드 배포 단계, 아니면 아직 제작물 전송 단계로 본다 — 둘 중 진행중인
   // 단계만 빨간 글씨로 하이라이트하고 나머지는 회색으로 흐리게 표시한다(2026-12-11).
   const isActionStage = regionStatuses.length > 0 && regionStatuses.every((r) => r.isClosed);
+
+  // "리포트 다운로드" 버튼 활성화 조건 — 전체 지역본부가 조치결과 입력까지
+  // 본사 마감을 완료했을 때만(라운드가 실질적으로 끝났을 때). 평소엔
+  // 흐릿하게(비활성) 보이다가 이 조건이 되면 눌러서 13개 지역본부용+1개
+  // 종합 PDF를 ZIP으로 받을 수 있다(2026-12-16).
+  const allActionClosed = regionStatuses.length > 0 && regionStatuses.every((r) => r.actionIsClosed);
+
+  async function downloadReport() {
+    setIsGeneratingReport(true);
+    try {
+      const res = await fetch("/api/hq/reports");
+      if (!res.ok) {
+        alert("리포트 생성에 실패했습니다. 잠시 후 다시 시도해주세요.");
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "'26. Post BMS 전수조사 파일럿 리포트.zip";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } finally {
+      setIsGeneratingReport(false);
+    }
+  }
 
   return (
     <section className="bg-white border rounded-lg p-4 space-y-3">
@@ -493,7 +522,20 @@ function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[
             조치코드 배포 단계
           </span>
         </div>
-        <span className="w-[88px]" />
+        <button
+          onClick={downloadReport}
+          disabled={!allActionClosed || isGeneratingReport}
+          title={!allActionClosed ? "전체 지역본부가 조치결과 입력까지 본사 마감을 완료해야 받을 수 있습니다" : undefined}
+          className={`text-sm font-bold rounded-md px-3 py-1.5 border whitespace-nowrap ${
+            !allActionClosed
+              ? "text-gray-400 bg-gray-100 border-gray-200 cursor-not-allowed"
+              : isGeneratingReport
+                ? "text-gray-500 bg-gray-100 border-gray-300 cursor-wait"
+                : "text-white bg-gray-900 border-gray-900 hover:bg-gray-700"
+          }`}
+        >
+          {isGeneratingReport ? "리포트 생성 중..." : "리포트 다운로드"}
+        </button>
       </div>
       <div className="border rounded divide-y">
         {regionStatuses.map((r) => {
