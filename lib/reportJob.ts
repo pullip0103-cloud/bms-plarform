@@ -49,12 +49,16 @@ let job: JobState = {
 };
 
 export function getJobStatus() {
+  const mem = process.memoryUsage();
   return {
     status: job.status,
     total: job.total,
     completed: job.completed,
     currentLabel: job.currentLabel,
     error: job.error,
+    // 진단용(임시) — Render 무료플랜 OOM 원인을 실측으로 좁히기 위해 매
+    // 폴링 응답에 현재 프로세스 RSS/heap을 MB 단위로 실어 보낸다.
+    memMB: { rss: Math.round(mem.rss / 1024 / 1024), heapUsed: Math.round(mem.heapUsed / 1024 / 1024) },
   };
 }
 
