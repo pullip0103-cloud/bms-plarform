@@ -14,12 +14,23 @@
 import chromium from "@sparticuz/chromium";
 import puppeteer from "puppeteer-core";
 
+// PDF는 WebGL이 전혀 필요 없으므로 그래픽 스택(및 swiftshader 번들)을 꺼서
+// 메모리를 더 절감한다(2026-12-16, Render 무료플랜 OOM 대응).
+chromium.setGraphicsMode = false;
+
 export async function htmlToPdfBuffer(html: string): Promise<Buffer> {
   const browser = await puppeteer.launch({
-    // chromium.args엔 --disable-dev-shm-usage가 없어 컨테이너의 작은
-    // /dev/shm 대신 호스트 RAM으로 공유메모리를 잡으려다 메모리 압박을
-    // 더 키울 수 있다 — 명시적으로 추가(2026-12-16, Render 무료플랜 OOM 대응).
-    args: [...chromium.args, "--disable-dev-shm-usage"],
+    args: [
+      ...chromium.args,
+      // chromium.args엔 --disable-dev-shm-usage가 없어 컨테이너의 작은
+      // /dev/shm 대신 호스트 RAM으로 공유메모리를 잡으려다 메모리 압박을
+      // 더 키울 수 있다.
+      "--disable-dev-shm-usage",
+      // 브라우저/렌더러 프로세스를 분리하지 않고 하나로 합쳐 프로세스 간
+      // 중복 코드/IPC 오버헤드를 줄인다 — PDF 1개당 새로 띄우고 바로 닫는
+      // 1회성 작업이라 일부 안정성 트레이드오프를 감수할 만하다.
+      "--single-process",
+    ],
     executablePath: await chromium.executablePath(),
     headless: true,
   });

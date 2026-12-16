@@ -20,5 +20,5 @@ export async function POST() {
 }
 
 export async function GET() {
-  return NextResponse.json({ ...getJobStatus(), buildMarker: "disk-streamed-zip-v3" });
+  return NextResponse.json({ ...getJobStatus(), buildMarker: "single-process-v4" });
 }
