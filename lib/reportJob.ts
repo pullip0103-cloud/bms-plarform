@@ -23,7 +23,7 @@ import {
   regionReportFileName,
   combinedReportFileName,
 } from "./reportPdf";
-import { htmlToPdfBuffer, closeSharedBrowser } from "./reportPdfRender";
+import { htmlToPdfBuffer } from "./reportPdfRender";
 
 type JobStatus = "idle" | "running" | "done" | "error";
 
@@ -95,25 +95,21 @@ async function runJob() {
     job.total = regionGroups.length + 1; // 지역본부들 + 종합본 1개
 
     const zip = new AdmZip();
-    try {
-      for (const g of regionGroups) {
-        job.currentLabel = g.name;
-        const html = buildRegionHtml(round, g.name, g.id, g.items);
-        const pdfBytes = await htmlToPdfBuffer(html);
-        const withBookmarks = await injectRegionBookmarksToBuffer(pdfBytes, [g], { topLevelIsRegion: false });
-        zip.addFile(regionReportFileName(g.name), withBookmarks);
-        job.completed += 1;
-      }
-
-      job.currentLabel = "종합";
-      const hqHtml = buildHqHtml(round, regionGroups);
-      const hqPdfBytes = await htmlToPdfBuffer(hqHtml);
-      const hqWithBookmarks = await injectRegionBookmarksToBuffer(hqPdfBytes, regionGroups);
-      zip.addFile(combinedReportFileName(), hqWithBookmarks);
+    for (const g of regionGroups) {
+      job.currentLabel = g.name;
+      const html = buildRegionHtml(round, g.name, g.id, g.items);
+      const pdfBytes = await htmlToPdfBuffer(html);
+      const withBookmarks = await injectRegionBookmarksToBuffer(pdfBytes, [g], { topLevelIsRegion: false });
+      zip.addFile(regionReportFileName(g.name), withBookmarks);
       job.completed += 1;
-    } finally {
-      await closeSharedBrowser();
     }
+
+    job.currentLabel = "종합";
+    const hqHtml = buildHqHtml(round, regionGroups);
+    const hqPdfBytes = await htmlToPdfBuffer(hqHtml);
+    const hqWithBookmarks = await injectRegionBookmarksToBuffer(hqPdfBytes, regionGroups);
+    zip.addFile(combinedReportFileName(), hqWithBookmarks);
+    job.completed += 1;
 
     job.zipBuffer = zip.toBuffer();
     job.status = "done";
