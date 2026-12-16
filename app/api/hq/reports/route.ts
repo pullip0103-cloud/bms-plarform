@@ -20,5 +20,5 @@ export async function POST() {
 }
 
 export async function GET() {
-  return NextResponse.json({ ...getJobStatus(), buildMarker: "cgroup-mem-v5" });
+  return NextResponse.json(getJobStatus());
 }

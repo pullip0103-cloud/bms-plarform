@@ -48,42 +48,35 @@ let job: JobState = {
   zipBuffer: null,
 };
 
-// os.freemem()/totalmem()는 컨테이너 안에서도 호스트 전체 메모리를 보여줘
-// 실제 컨테이너(cgroup) 한도와 다를 수 있다 — Chromium을 포함한 컨테이너
-// 전체 사용량을 보려면 cgroup 파일을 직접 읽어야 한다(v2 우선, 실패 시 v1).
-function readCgroupMemory(): { usedMB: number; limitMB: number } | null {
-  try {
-    const used = parseInt(fs.readFileSync("/sys/fs/cgroup/memory.current", "utf8").trim(), 10);
-    const limitRaw = fs.readFileSync("/sys/fs/cgroup/memory.max", "utf8").trim();
-    const limit = limitRaw === "max" ? NaN : parseInt(limitRaw, 10);
-    return { usedMB: Math.round(used / 1024 / 1024), limitMB: Number.isFinite(limit) ? Math.round(limit / 1024 / 1024) : -1 };
-  } catch {
-    try {
-      const used = parseInt(fs.readFileSync("/sys/fs/cgroup/memory/memory.usage_in_bytes", "utf8").trim(), 10);
-      const limit = parseInt(fs.readFileSync("/sys/fs/cgroup/memory/memory.limit_in_bytes", "utf8").trim(), 10);
-      return { usedMB: Math.round(used / 1024 / 1024), limitMB: Math.round(limit / 1024 / 1024) };
-    } catch {
-      return null;
-    }
-  }
+// Render 무료플랜(512MB)에서는 Chromium 렌더링 도중 컨테이너가 메모리
+// 한도를 넘기면 Node 프로세스 자체가 캐치된 에러 없이 통째로 재시작된다
+// (2026-12-16 실측 — 지역본부 1~5개 사이 어디서든 재현됨, 작은 지역본부도
+// 예외 아님). 재시작된 새 프로세스는 메모리상 job 상태를 모르므로 그냥
+// "idle"로 보여 화면이 "생성 중..."에서 응답 없이 멈춘 것처럼 보인다. 이를
+// 막기 위해 작업 시작 시 디스크에 마커 파일을 남기고, 모듈이 (재시작 등으로)
+// 새로 로드될 때 그 마커가 남아있으면 "이전 작업이 비정상 종료됐다"는
+// 에러 상태로 즉시 알려준다.
+const STALE_MARKER_PATH = path.join(os.tmpdir(), "bms-report-job-running.marker");
+
+if (fs.existsSync(STALE_MARKER_PATH)) {
+  job = {
+    status: "error",
+    total: 0,
+    completed: 0,
+    currentLabel: null,
+    error: "SERVER_RESTARTED_MID_JOB",
+    zipBuffer: null,
+  };
+  fs.rmSync(STALE_MARKER_PATH, { force: true });
 }
 
 export function getJobStatus() {
-  const mem = process.memoryUsage();
   return {
     status: job.status,
     total: job.total,
     completed: job.completed,
     currentLabel: job.currentLabel,
     error: job.error,
-    // 진단용(임시) — Render 무료플랜 OOM 원인을 실측으로 좁히기 위해 매
-    // 폴링 응답에 Node 프로세스 RSS/heap + 컨테이너 전체(cgroup) 사용량을
-    // 같이 실어 보낸다. cgroup 쪽엔 Chromium 몫도 포함된다.
-    memMB: {
-      rss: Math.round(mem.rss / 1024 / 1024),
-      heapUsed: Math.round(mem.heapUsed / 1024 / 1024),
-      cgroup: readCgroupMemory(),
-    },
   };
 }
 
@@ -126,6 +119,7 @@ async function runJob() {
   // 전체 생성이 끝난 뒤(Chromium이 더 이상 떠있지 않은 시점) 한 번에
   // ZIP으로 묶는다 — 느린 생성 구간의 피크 메모리를 "PDF 1개분"으로 낮춘다.
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "bms-report-"));
+  fs.writeFileSync(STALE_MARKER_PATH, String(Date.now()));
   try {
     const roundSnap = await adminDb.collection("rounds").where("status", "==", "진행중").limit(1).get();
     if (roundSnap.empty) throw new Error("NO_ACTIVE_ROUND");
@@ -170,6 +164,7 @@ async function runJob() {
     job.error = e instanceof Error ? e.message : String(e);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+    fs.rmSync(STALE_MARKER_PATH, { force: true });
   }
 }
 

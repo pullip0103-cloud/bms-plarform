@@ -495,7 +495,20 @@ function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[
         const status = await statusRes.json();
         setReportProgress({ completed: status.completed, total: status.total });
         if (status.status === "error") {
-          alert("리포트 생성 중 오류가 발생했습니다. 다시 시도해주세요.");
+          if (status.error === "SERVER_RESTARTED_MID_JOB") {
+            alert(
+              "서버 메모리 부족으로 리포트 생성이 중간에 중단되었습니다. 잠시 후 다시 시도해주세요(반복되면 담당자에게 문의해주세요)."
+            );
+          } else {
+            alert("리포트 생성 중 오류가 발생했습니다. 다시 시도해주세요.");
+          }
+          return;
+        }
+        // 폴링 도중 "idle"이 보이면 서버가 재시작되면서 메모리상 작업
+        // 상태 자체를 잃어버린 것 — 진행 중이던 작업이 사라진 것이므로
+        // 멈춰 보이게 두지 않고 바로 실패로 알린다.
+        if (status.status === "idle") {
+          alert("서버가 재시작되어 리포트 생성이 중단되었습니다. 잠시 후 다시 시도해주세요.");
           return;
         }
         if (status.status === "done") break;
