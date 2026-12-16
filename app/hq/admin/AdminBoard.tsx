@@ -448,6 +448,7 @@ export default function AdminBoard({
 function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[] }) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
+  const [reportProgress, setReportProgress] = useState<{ completed: number; total: number } | null>(null);
 
   function toggle(id: string) {
     setExpanded((prev) => {
@@ -469,15 +470,43 @@ function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[
   // 종합 PDF를 ZIP으로 받을 수 있다(2026-12-16).
   const allActionClosed = regionStatuses.length > 0 && regionStatuses.every((r) => r.actionIsClosed);
 
+  // 지역본부 1개 생성에만 약 70~80초(Chromium 콜드 실행 포함)가 걸려,
+  // 13개+종합본을 한 HTTP 요청 안에서 동기로 만들면 Render 요청 타임아웃에
+  // 걸려 502가 난다(2026-12-16 실배포 테스트로 확인) — 그래서 버튼을 누르면
+  // 서버가 생성을 "시작"만 하고(POST), 화면은 2초 간격으로 진행상태를
+  // 폴링(GET)하다가 완료되면 별도 다운로드 엔드포인트에서 받는다.
   async function downloadReport() {
     setIsGeneratingReport(true);
+    setReportProgress({ completed: 0, total: 0 });
     try {
-      const res = await fetch("/api/hq/reports");
-      if (!res.ok) {
-        alert("리포트 생성에 실패했습니다. 잠시 후 다시 시도해주세요.");
+      const startRes = await fetch("/api/hq/reports", { method: "POST" });
+      if (!startRes.ok) {
+        alert("리포트 생성 시작에 실패했습니다. 잠시 후 다시 시도해주세요.");
         return;
       }
-      const blob = await res.blob();
+
+      while (true) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        const statusRes = await fetch("/api/hq/reports");
+        if (!statusRes.ok) {
+          alert("리포트 생성 상태 확인에 실패했습니다.");
+          return;
+        }
+        const status = await statusRes.json();
+        setReportProgress({ completed: status.completed, total: status.total });
+        if (status.status === "error") {
+          alert("리포트 생성 중 오류가 발생했습니다. 다시 시도해주세요.");
+          return;
+        }
+        if (status.status === "done") break;
+      }
+
+      const downloadRes = await fetch("/api/hq/reports/download");
+      if (!downloadRes.ok) {
+        alert("리포트 다운로드에 실패했습니다.");
+        return;
+      }
+      const blob = await downloadRes.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -488,6 +517,7 @@ function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[
       URL.revokeObjectURL(url);
     } finally {
       setIsGeneratingReport(false);
+      setReportProgress(null);
     }
   }
 
@@ -534,7 +564,11 @@ function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[
                 : "text-white bg-gray-900 border-gray-900 hover:bg-gray-700"
           }`}
         >
-          {isGeneratingReport ? "리포트 생성 중..." : "리포트 다운로드"}
+          {isGeneratingReport
+            ? reportProgress && reportProgress.total > 0
+              ? `생성 중... (${reportProgress.completed}/${reportProgress.total})`
+              : "생성 준비 중..."
+            : "리포트 다운로드"}
         </button>
       </div>
       <div className="border rounded divide-y">
