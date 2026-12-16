@@ -16,7 +16,10 @@ import puppeteer from "puppeteer-core";
 
 export async function htmlToPdfBuffer(html: string): Promise<Buffer> {
   const browser = await puppeteer.launch({
-    args: chromium.args,
+    // chromium.args엔 --disable-dev-shm-usage가 없어 컨테이너의 작은
+    // /dev/shm 대신 호스트 RAM으로 공유메모리를 잡으려다 메모리 압박을
+    // 더 키울 수 있다 — 명시적으로 추가(2026-12-16, Render 무료플랜 OOM 대응).
+    args: [...chromium.args, "--disable-dev-shm-usage"],
     executablePath: await chromium.executablePath(),
     headless: true,
   });

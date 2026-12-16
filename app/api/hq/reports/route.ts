@@ -20,5 +20,5 @@ export async function POST() {
 }
 
 export async function GET() {
-  return NextResponse.json({ ...getJobStatus(), buildMarker: "per-pdf-browser-v2" });
+  return NextResponse.json({ ...getJobStatus(), buildMarker: "disk-streamed-zip-v3" });
 }

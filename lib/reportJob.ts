@@ -12,6 +12,9 @@
 // 여러 개로 수평 확장되는 환경이라면 이 가정이 깨지지만, 현재 Render 무료
 // 플랜은 단일 인스턴스이므로 문제 없다.
 import AdmZip from "adm-zip";
+import fs from "fs";
+import os from "os";
+import path from "path";
 import { adminDb } from "./firebase/admin";
 import { getRegionLockStatus } from "./regionLock";
 import {
@@ -85,6 +88,15 @@ export function startReportJob() {
 }
 
 async function runJob() {
+  // 완성된 PDF Buffer(지역본부당 약 10MB)를 생성 루프 내내 메모리에 전부
+  // 들고 있으면(기존 AdmZip.addFile 방식), 뒤로 갈수록 이미 끝난 PDF들의
+  // 누적 버퍼 + 그 시점에 새로 뜨는 Chromium 프로세스 메모리가 겹쳐 Render
+  // 무료 플랜(512MB)에서 OOM이 나는 것을 실측으로 확인했다(2026-12-16,
+  // region 2~3 부근에서 매번 캐치된 에러 없이 프로세스 자체가 재시작됨).
+  // 그래서 생성한 PDF는 즉시 임시 디스크 파일로 내려 메모리에서 비우고,
+  // 전체 생성이 끝난 뒤(Chromium이 더 이상 떠있지 않은 시점) 한 번에
+  // ZIP으로 묶는다 — 느린 생성 구간의 피크 메모리를 "PDF 1개분"으로 낮춘다.
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "bms-report-"));
   try {
     const roundSnap = await adminDb.collection("rounds").where("status", "==", "진행중").limit(1).get();
     if (roundSnap.empty) throw new Error("NO_ACTIVE_ROUND");
@@ -94,13 +106,17 @@ async function runJob() {
 
     job.total = regionGroups.length + 1; // 지역본부들 + 종합본 1개
 
-    const zip = new AdmZip();
+    const tmpFiles: Array<{ fileName: string; tmpPath: string }> = [];
+
     for (const g of regionGroups) {
       job.currentLabel = g.name;
       const html = buildRegionHtml(round, g.name, g.id, g.items);
       const pdfBytes = await htmlToPdfBuffer(html);
       const withBookmarks = await injectRegionBookmarksToBuffer(pdfBytes, [g], { topLevelIsRegion: false });
-      zip.addFile(regionReportFileName(g.name), withBookmarks);
+      const fileName = regionReportFileName(g.name);
+      const tmpPath = path.join(tmpDir, `${g.id}.pdf`);
+      fs.writeFileSync(tmpPath, withBookmarks);
+      tmpFiles.push({ fileName, tmpPath });
       job.completed += 1;
     }
 
@@ -108,15 +124,23 @@ async function runJob() {
     const hqHtml = buildHqHtml(round, regionGroups);
     const hqPdfBytes = await htmlToPdfBuffer(hqHtml);
     const hqWithBookmarks = await injectRegionBookmarksToBuffer(hqPdfBytes, regionGroups);
-    zip.addFile(combinedReportFileName(), hqWithBookmarks);
+    const hqTmpPath = path.join(tmpDir, "hq.pdf");
+    fs.writeFileSync(hqTmpPath, hqWithBookmarks);
+    tmpFiles.push({ fileName: combinedReportFileName(), tmpPath: hqTmpPath });
     job.completed += 1;
 
+    const zip = new AdmZip();
+    for (const { fileName, tmpPath } of tmpFiles) {
+      zip.addLocalFile(tmpPath, "", fileName);
+    }
     job.zipBuffer = zip.toBuffer();
     job.status = "done";
     job.currentLabel = null;
   } catch (e) {
     job.status = "error";
     job.error = e instanceof Error ? e.message : String(e);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 }
 
