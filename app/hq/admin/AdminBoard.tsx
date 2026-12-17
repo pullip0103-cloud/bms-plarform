@@ -448,7 +448,6 @@ export default function AdminBoard({
 function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[] }) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
-  const [reportProgress, setReportProgress] = useState<{ completed: number; total: number } | null>(null);
 
   function toggle(id: string) {
     setExpanded((prev) => {
@@ -470,14 +469,19 @@ function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[
   // 종합 PDF를 ZIP으로 받을 수 있다(2026-12-16).
   const allActionClosed = regionStatuses.length > 0 && regionStatuses.every((r) => r.actionIsClosed);
 
-  // 지역본부 1개 생성에만 약 70~80초(Chromium 콜드 실행 포함)가 걸려,
-  // 13개+종합본을 한 HTTP 요청 안에서 동기로 만들면 Render 요청 타임아웃에
-  // 걸려 502가 난다(2026-12-16 실배포 테스트로 확인) — 그래서 버튼을 누르면
-  // 서버가 생성을 "시작"만 하고(POST), 화면은 2초 간격으로 진행상태를
-  // 폴링(GET)하다가 완료되면 별도 다운로드 엔드포인트에서 받는다.
+  // 지역본부 1개 생성에만 약 70~80초(Chromium 콜드 실행 포함)가 걸려, 13개+
+  // 종합본을 한 HTTP 요청 안에서 동기로 만들면 타임아웃이 난다(2026-12-16
+  // Render 자체 생성 시도에서 실측). 거기에 더해 Render 무료 플랜 512MB
+  // 메모리 한도로는 Chromium 렌더링 자체가 불가능한 것도 cgroup 메모리
+  // 실측으로 확인되어(2026-12-17), 무거운 생성 작업을 GitHub Actions(호스티드
+  // 러너, 메모리 7GB+)로 옮겼다. 버튼을 누르면 Render가 GitHub Actions
+  // workflow_dispatch만 트리거하고(POST), 화면은 GitHub run 상태를 폴링(GET)
+  // 하다가 완료되면 별도 다운로드 엔드포인트에서 받는다. 워크플로우가 전체
+  // 15~20분 걸리는 데다 GitHub API 호출 빈도를 배려해 폴링 간격을 20초로
+  // 둔다 — 단계별(몇 번째 지역본부) 진행률은 보고되지 않으므로 단순 대기
+  // 메시지만 보여준다.
   async function downloadReport() {
     setIsGeneratingReport(true);
-    setReportProgress({ completed: 0, total: 0 });
     try {
       const startRes = await fetch("/api/hq/reports", { method: "POST" });
       if (!startRes.ok) {
@@ -486,32 +490,24 @@ function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[
       }
 
       while (true) {
-        await new Promise((resolve) => setTimeout(resolve, 2000));
+        await new Promise((resolve) => setTimeout(resolve, 20000));
         const statusRes = await fetch("/api/hq/reports");
         if (!statusRes.ok) {
           alert("리포트 생성 상태 확인에 실패했습니다.");
           return;
         }
         const status = await statusRes.json();
-        setReportProgress({ completed: status.completed, total: status.total });
-        if (status.status === "error") {
-          if (status.error === "SERVER_RESTARTED_MID_JOB") {
-            alert(
-              "서버 메모리 부족으로 리포트 생성이 중간에 중단되었습니다. 잠시 후 다시 시도해주세요(반복되면 담당자에게 문의해주세요)."
-            );
-          } else {
-            alert("리포트 생성 중 오류가 발생했습니다. 다시 시도해주세요.");
-          }
-          return;
-        }
-        // 폴링 도중 "idle"이 보이면 서버가 재시작되면서 메모리상 작업
-        // 상태 자체를 잃어버린 것 — 진행 중이던 작업이 사라진 것이므로
-        // 멈춰 보이게 두지 않고 바로 실패로 알린다.
         if (status.status === "idle") {
-          alert("서버가 재시작되어 리포트 생성이 중단되었습니다. 잠시 후 다시 시도해주세요.");
+          alert("리포트 생성이 시작되지 않았습니다. 잠시 후 다시 시도해주세요.");
           return;
         }
-        if (status.status === "done") break;
+        if (status.status === "completed") {
+          if (status.conclusion !== "success") {
+            alert("리포트 생성 중 오류가 발생했습니다. 다시 시도해주세요(반복되면 담당자에게 문의해주세요).");
+            return;
+          }
+          break;
+        }
       }
 
       const downloadRes = await fetch("/api/hq/reports/download");
@@ -530,7 +526,6 @@ function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[
       URL.revokeObjectURL(url);
     } finally {
       setIsGeneratingReport(false);
-      setReportProgress(null);
     }
   }
 
@@ -577,11 +572,7 @@ function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[
                 : "text-white bg-gray-900 border-gray-900 hover:bg-gray-700"
           }`}
         >
-          {isGeneratingReport
-            ? reportProgress && reportProgress.total > 0
-              ? `생성 중... (${reportProgress.completed}/${reportProgress.total})`
-              : "생성 준비 중..."
-            : "리포트 다운로드"}
+          {isGeneratingReport ? "생성 중... (예상 15~20분 소요)" : "리포트 다운로드"}
         </button>
       </div>
       <div className="border rounded divide-y">
