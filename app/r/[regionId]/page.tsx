@@ -119,7 +119,13 @@ export default async function RegionPage({
   }));
 
   return (
+    // key를 라운드ID로 고정해, 드롭다운으로 다른 라운드를 선택했을 때 React가
+    // 컴포넌트를 재마운트하도록 강제한다 — 그렇지 않으면 useState(initialItems)로
+    // 한 번만 초기화된 상태가 그대로 남아 화면이 실제로는 이전 라운드 데이터를
+    // 계속 보여주는 버그가 있었다(2026-12-17, 본사용에서 먼저 발견해 동일
+    // 구조인 이 화면도 함께 수정).
     <RegionBoard
+      key={selectedRound?.id ?? "none"}
       regionId={regionId}
       regionName={region.name}
       initialItems={items}

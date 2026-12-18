@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 type Round = { id: string; name: string; status: string };
 type Region = { id: string; name: string };
@@ -45,6 +46,8 @@ export default function AdminBoard({
   activeRound,
   initialCodes,
   regionStatuses,
+  statusRoundId,
+  isPastStatusRound,
 }: {
   rounds: Round[];
   regions: Region[];
@@ -52,7 +55,10 @@ export default function AdminBoard({
   activeRound: Round | null;
   initialCodes: Code[];
   regionStatuses: RegionStatus[];
+  statusRoundId: string | null;
+  isPastStatusRound: boolean;
 }) {
+  const router = useRouter();
   const [codes, setCodes] = useState(initialCodes);
   const [newRoundName, setNewRoundName] = useState("");
   const [newCodeLabel, setNewCodeLabel] = useState("");
@@ -97,6 +103,17 @@ export default function AdminBoard({
       return;
     }
     alert("다시 진행중으로 되돌렸습니다. 페이지를 새로고침해주세요.");
+    location.reload();
+  }
+
+  async function closeRound(roundId: string) {
+    if (!confirm("이 라운드를 종료할까요? 종료하면 지점/지역본부 화면에서 더 이상 수정할 수 없고, 과거 라운드로 조회만 가능합니다.")) return;
+    const res = await fetch(`/api/hq/rounds/${roundId}/close`, { method: "POST" });
+    if (!res.ok) {
+      alert("아직 전체 지역본부가 마감되지 않아 라운드를 종료할 수 없습니다.");
+      return;
+    }
+    alert("라운드가 종료되었습니다. 페이지를 새로고침해주세요.");
     location.reload();
   }
 
@@ -201,8 +218,18 @@ export default function AdminBoard({
       </header>
 
       <main className="px-6 py-4 space-y-8 max-w-5xl">
-        {/* 지역본부별 마감 현황 */}
-        {activeRound && <RegionStatusSection regionStatuses={regionStatuses} />}
+        {/* 지역본부별 마감 현황 — 라운드 탭 포함, 선택한 라운드가 마감된
+            라운드면 읽기전용으로 같은 화면 구성을 그대로 보여준다. */}
+        {rounds.length > 0 && (
+          <RegionStatusSection
+            rounds={rounds}
+            statusRoundId={statusRoundId}
+            isPastStatusRound={isPastStatusRound}
+            regionStatuses={regionStatuses}
+            onCloseRound={() => statusRoundId && closeRound(statusRoundId)}
+            onSelectRound={(id) => router.push(`/hq/admin?statusRoundId=${id}`)}
+          />
+        )}
 
         {/* 지역본부별 공유 링크 */}
         <RegionLinksSection regions={regions} />
@@ -445,9 +472,22 @@ export default function AdminBoard({
   );
 }
 
-function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[] }) {
+function RegionStatusSection({
+  rounds,
+  statusRoundId,
+  isPastStatusRound,
+  regionStatuses,
+  onCloseRound,
+  onSelectRound,
+}: {
+  rounds: Round[];
+  statusRoundId: string | null;
+  isPastStatusRound: boolean;
+  regionStatuses: RegionStatus[];
+  onCloseRound: () => void;
+  onSelectRound: (roundId: string) => void;
+}) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const [isGeneratingReport, setIsGeneratingReport] = useState(false);
 
   function toggle(id: string) {
     setExpanded((prev) => {
@@ -463,71 +503,15 @@ function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[
   // 단계만 빨간 글씨로 하이라이트하고 나머지는 회색으로 흐리게 표시한다(2026-12-11).
   const isActionStage = regionStatuses.length > 0 && regionStatuses.every((r) => r.isClosed);
 
-  // "리포트 다운로드" 버튼 활성화 조건 — 전체 지역본부가 조치결과 입력까지
-  // 본사 마감을 완료했을 때만(라운드가 실질적으로 끝났을 때). 평소엔
-  // 흐릿하게(비활성) 보이다가 이 조건이 되면 눌러서 13개 지역본부용+1개
-  // 종합 PDF를 ZIP으로 받을 수 있다(2026-12-16).
-  const allActionClosed = regionStatuses.length > 0 && regionStatuses.every((r) => r.actionIsClosed);
-
-  // 지역본부 1개 생성에만 약 70~80초(Chromium 콜드 실행 포함)가 걸려, 13개+
-  // 종합본을 한 HTTP 요청 안에서 동기로 만들면 타임아웃이 난다(2026-12-16
-  // Render 자체 생성 시도에서 실측). 거기에 더해 Render 무료 플랜 512MB
-  // 메모리 한도로는 Chromium 렌더링 자체가 불가능한 것도 cgroup 메모리
-  // 실측으로 확인되어(2026-12-17), 무거운 생성 작업을 GitHub Actions(호스티드
-  // 러너, 메모리 7GB+)로 옮겼다. 버튼을 누르면 Render가 GitHub Actions
-  // workflow_dispatch만 트리거하고(POST), 화면은 GitHub run 상태를 폴링(GET)
-  // 하다가 완료되면 별도 다운로드 엔드포인트에서 받는다. 워크플로우가 전체
-  // 15~20분 걸리는 데다 GitHub API 호출 빈도를 배려해 폴링 간격을 20초로
-  // 둔다 — 단계별(몇 번째 지역본부) 진행률은 보고되지 않으므로 단순 대기
-  // 메시지만 보여준다.
-  async function downloadReport() {
-    setIsGeneratingReport(true);
-    try {
-      const startRes = await fetch("/api/hq/reports", { method: "POST" });
-      if (!startRes.ok) {
-        alert("리포트 생성 시작에 실패했습니다. 잠시 후 다시 시도해주세요.");
-        return;
-      }
-
-      while (true) {
-        await new Promise((resolve) => setTimeout(resolve, 20000));
-        const statusRes = await fetch("/api/hq/reports");
-        if (!statusRes.ok) {
-          alert("리포트 생성 상태 확인에 실패했습니다.");
-          return;
-        }
-        const status = await statusRes.json();
-        if (status.status === "idle") {
-          alert("리포트 생성이 시작되지 않았습니다. 잠시 후 다시 시도해주세요.");
-          return;
-        }
-        if (status.status === "completed") {
-          if (status.conclusion !== "success") {
-            alert("리포트 생성 중 오류가 발생했습니다. 다시 시도해주세요(반복되면 담당자에게 문의해주세요).");
-            return;
-          }
-          break;
-        }
-      }
-
-      const downloadRes = await fetch("/api/hq/reports/download");
-      if (!downloadRes.ok) {
-        alert("리포트 다운로드에 실패했습니다.");
-        return;
-      }
-      const blob = await downloadRes.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "'26. Post BMS 전수조사 파일럿 리포트.zip";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    } finally {
-      setIsGeneratingReport(false);
-    }
-  }
+  // "라운드 종료" 버튼 활성화 조건 — 전체 지역본부가 제작물 전송·조치결과
+  // 입력 두 프로세스 모두 지역본부/본사 단계까지 마감했을 때만. 서버
+  // (close/route.ts)에서도 동일 조건을 재검증한다. 과거 라운드를 보고
+  // 있을 때는 이미 끝난 라운드라 버튼 자체를 숨긴다(2026-12-18, 예전
+  // "리포트 다운로드" 버튼이 있던 자리를 재활용 — 평소엔 회색 비활성으로
+  // 상시 떠있다가, 조건이 차면 눈에 띄는 색으로 바뀌며 눌릴 수 있다).
+  const canCloseRound =
+    regionStatuses.length > 0 &&
+    regionStatuses.every((r) => r.isSubmitted && r.isClosed && r.actionIsSubmitted && r.actionIsClosed);
 
   return (
     <section className="bg-white border rounded-lg p-4 space-y-3">
@@ -535,7 +519,36 @@ function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[
       <p className="text-sm text-gray-500">
         펼치면 소속 지점/대리점 전체가 마감/미마감 뱃지로 보입니다.
       </p>
-      <div className="flex justify-end gap-4 pr-1">
+
+      {/* 라운드 탭 — 본사용(/hq/{regionId})과 동일한 패턴. 과거(마감된)
+          라운드를 선택해도 드롭다운 대신 탭으로 전환되고, 지금 화면과
+          똑같은 구성(지역본부별 마감 현황 전체)으로 조회할 수 있다
+          (2026-12-18). */}
+      <div className="flex flex-wrap gap-1.5 border-b pb-px">
+        {rounds.map((r) => {
+          const active = r.id === statusRoundId;
+          return (
+            <button
+              key={r.id}
+              onClick={() => onSelectRound(r.id)}
+              className={`text-sm font-medium px-3 py-1.5 rounded-t-lg border border-b-0 whitespace-nowrap ${
+                active
+                  ? "bg-white text-gray-900 border-gray-300 -mb-px"
+                  : "bg-gray-100 text-gray-500 border-transparent hover:bg-gray-200"
+              }`}
+            >
+              {r.name} {r.status !== "진행중" && <span className="text-gray-400">(마감)</span>}
+            </button>
+          );
+        })}
+      </div>
+      {isPastStatusRound && (
+        <p className="text-sm font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+          과거 라운드(읽기전용) — 조회만 가능합니다.
+        </p>
+      )}
+
+      <div className="flex justify-end items-center gap-4 pr-1">
         <div className="w-[220px] text-center">
           <span
             className={
@@ -560,20 +573,20 @@ function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[
             조치코드 배포 단계
           </span>
         </div>
-        <button
-          onClick={downloadReport}
-          disabled={!allActionClosed || isGeneratingReport}
-          title={!allActionClosed ? "전체 지역본부가 조치결과 입력까지 본사 마감을 완료해야 받을 수 있습니다" : undefined}
-          className={`text-sm font-bold rounded-md px-3 py-1.5 border whitespace-nowrap ${
-            !allActionClosed
-              ? "text-gray-400 bg-gray-100 border-gray-200 cursor-not-allowed"
-              : isGeneratingReport
-                ? "text-gray-500 bg-gray-100 border-gray-300 cursor-wait"
-                : "text-white bg-gray-900 border-gray-900 hover:bg-gray-700"
-          }`}
-        >
-          {isGeneratingReport ? "생성 중... (예상 15~20분 소요)" : "리포트 다운로드"}
-        </button>
+        {!isPastStatusRound && (
+          <button
+            onClick={onCloseRound}
+            disabled={!canCloseRound}
+            title={!canCloseRound ? "전체 지역본부가 제작물 전송·조치결과 입력 모두 마감해야 라운드를 종료할 수 있습니다" : undefined}
+            className={`text-sm font-bold rounded-md px-3 py-1.5 border whitespace-nowrap ${
+              canCloseRound
+                ? "text-white bg-red-600 border-red-600 hover:bg-red-700"
+                : "text-gray-400 bg-gray-100 border-gray-200 cursor-not-allowed"
+            }`}
+          >
+            라운드 종료
+          </button>
+        )}
       </div>
       <div className="border rounded divide-y">
         {regionStatuses.map((r) => {
@@ -591,13 +604,13 @@ function RegionStatusSection({ regionStatuses }: { regionStatuses: RegionStatus[
                 <div className="flex items-center gap-2">
                   <span className="font-medium">{r.name}</span>
                   <Link
-                    href={`/hq/${r.id}`}
+                    href={isPastStatusRound ? `/hq/${r.id}?roundId=${statusRoundId}` : `/hq/${r.id}`}
                     className="text-xs font-medium px-2 py-1 rounded border bg-gray-900 text-white hover:bg-gray-700"
                   >
                     본사화면
                   </Link>
                   <Link
-                    href={`/r/${r.id}`}
+                    href={isPastStatusRound ? `/r/${r.id}?roundId=${statusRoundId}` : `/r/${r.id}`}
                     className="text-xs font-medium px-2 py-1 rounded border text-gray-700 hover:bg-gray-50"
                   >
                     지역본부화면

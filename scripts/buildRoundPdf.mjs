@@ -21,7 +21,14 @@ import path from "path";
 import { cert, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { PDFDocument, PDFName, PDFHexString, PDFNumber } from "pdf-lib";
-import { regionReportFileName, combinedReportFileName } from "../lib/reportPdf.ts";
+
+function regionReportFileName(regionName) {
+  return `'26. Post BMS 전수조사 파일럿 리포트_${regionName}.pdf`;
+}
+
+function combinedReportFileName() {
+  return `'26. Post BMS 전수조사 파일럿 리포트_종합.pdf`;
+}
 
 const OUT_DIR =
   process.env.TEST_OUT_DIR ??
@@ -529,9 +536,7 @@ async function main() {
 
   // ---------- 지역본부용 PDF들(지역본부당 1개) ----------
   // 파일명 규칙(2026-12-16, 사용자 지정): "'26. Post BMS 전수조사 파일럿
-  // 리포트_{지역본부명}.pdf" / "..._종합.pdf" — 웹 다운로드 버튼(app/api/hq/reports)의
-  // lib/reportPdf.ts에 있는 regionReportFileName/combinedReportFileName과
-  // 동일한 규칙을 여기서도 그대로 쓴다.
+  // 리포트_{지역본부명}.pdf" / "..._종합.pdf"
   for (const g of regionGroups) {
     const html = buildRegionHtml(round, g.name, g.id, g.items);
     const outPath = path.join(outDir, regionReportFileName(g.name));

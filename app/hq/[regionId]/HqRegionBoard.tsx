@@ -267,6 +267,9 @@ export default function HqRegionBoard({
             </Link>
             <div className="flex items-center gap-2 mt-1">
               <h1 className="text-2xl font-bold">{regionName} 전체 현황</h1>
+              {isPastRound && (
+                <span className="text-xs font-medium px-2 py-1 rounded bg-gray-200 text-gray-600">읽기전용</span>
+              )}
               {lock.submissionRegionClosed && !lock.submissionHqClosed && (
                 <span className="text-xs font-medium px-2 py-1 rounded bg-blue-100 text-blue-800">
                   지역본부 제작물 전송 마감
@@ -279,37 +282,41 @@ export default function HqRegionBoard({
               )}
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <select
-              value={selectedRoundId ?? ""}
-              onChange={(e) => {
-                const params = new URLSearchParams();
-                if (e.target.value) params.set("roundId", e.target.value);
-                router.push(`/hq/${regionId}${params.toString() ? `?${params.toString()}` : ""}`);
-              }}
-              className="text-sm border rounded px-2 py-1.5"
-            >
-              {rounds.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name} {r.status !== "진행중" ? "(마감)" : ""}
-                </option>
-              ))}
-            </select>
-            <button
-              onClick={load}
-              disabled={refreshing}
-              className={`${TACTILE_BUTTON} text-sm bg-blue-600 text-white px-3 py-1.5 whitespace-nowrap disabled:opacity-60`}
-            >
-              {refreshing ? "새로고침 중..." : "새로고침"}
-            </button>
-          </div>
+          <button
+            onClick={load}
+            disabled={refreshing}
+            className={`${TACTILE_BUTTON} text-sm bg-blue-600 text-white px-3 py-1.5 whitespace-nowrap disabled:opacity-60`}
+          >
+            {refreshing ? "새로고침 중..." : "새로고침"}
+          </button>
         </div>
 
-        {isPastRound && (
-          <p className="text-sm font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-            과거 라운드(읽기전용) — 조회만 가능하며 마감/지침 배포 버튼은 비활성화됩니다.
-          </p>
-        )}
+        {/* 라운드 탭 — 과거 라운드를 선택해도 드롭다운 대신 탭으로 전환되고,
+            선택된 라운드는 진행중 라운드와 동일한 화면 구성(현황 패널·표)으로
+            보인다. 다만 마감/지침 배포 버튼은 과거 라운드에서는 계속
+            비활성화된다(이미 끝난 라운드라 되돌릴 수 없음). */}
+        <div className="flex flex-wrap gap-1.5 border-b pb-px">
+          {rounds.map((r) => {
+            const active = r.id === selectedRoundId;
+            return (
+              <button
+                key={r.id}
+                onClick={() => {
+                  const params = new URLSearchParams();
+                  params.set("roundId", r.id);
+                  router.push(`/hq/${regionId}?${params.toString()}`);
+                }}
+                className={`text-sm font-medium px-3 py-1.5 rounded-t-lg border border-b-0 whitespace-nowrap ${
+                  active
+                    ? "bg-white text-gray-900 border-gray-300 -mb-px"
+                    : "bg-gray-100 text-gray-500 border-transparent hover:bg-gray-200"
+                }`}
+              >
+                {r.name} {r.status !== "진행중" && <span className="text-gray-400">(마감)</span>}
+              </button>
+            );
+          })}
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -352,23 +359,21 @@ export default function HqRegionBoard({
           </p>
         )}
 
-        {!isPastRound && (
-          <BranchStatusPanel
-            title="제작물 현황"
-            completedKey="submissionCompleted"
-            branchesByType={branchesByType}
-            dealersByType={dealersByType}
-            branchCounts={branchCounts}
-            totalItemCount={totalItemCount}
-            onSelect={(id) => {
-              setSelectedBranchId(id);
-              const b = branches.find((x) => x.id === id);
-              if (b) setBranchTypeFilter(b.branchType === "대리점" ? "대리점" : "지점");
-            }}
-          />
-        )}
+        <BranchStatusPanel
+          title="제작물 현황"
+          completedKey="submissionCompleted"
+          branchesByType={branchesByType}
+          dealersByType={dealersByType}
+          branchCounts={branchCounts}
+          totalItemCount={totalItemCount}
+          onSelect={(id) => {
+            setSelectedBranchId(id);
+            const b = branches.find((x) => x.id === id);
+            if (b) setBranchTypeFilter(b.branchType === "대리점" ? "대리점" : "지점");
+          }}
+        />
 
-        {!isPastRound && directiveStageStarted && (
+        {directiveStageStarted && (
           <BranchStatusPanel
             title="조치결과 현황"
             completedKey="actionCompleted"
